@@ -131,7 +131,7 @@ body{
 .chip{ font-size:11px; color:var(--text-mute); background:var(--glass);
   padding:6px 12px; border-radius:999px; backdrop-filter:blur(12px); }
 
-#hint{ top:calc(env(safe-area-inset-top,0px) + 62px); left:50%; transform:translateX(-50%);
+#hint{ top:auto; bottom:calc(env(safe-area-inset-bottom,0px) + 210px); left:var(--pad-x); transform:none;
   font-size:12px; color:var(--text-dim); background:var(--glass);
   padding:7px 16px; border-radius:999px; backdrop-filter:blur(12px);
   transition:opacity .5s; white-space:nowrap; }
@@ -229,7 +229,7 @@ body{
     <span class="name">雨屿</span>
     <span class="sub">SILK RAIN LAB</span>
   </div>
-  <span class="chip" id="chipVer">开发版预览 · v3</span>
+  <span class="chip" id="chipVer">开发版预览 · v4</span>
   <span class="sp"></span>
   <button class="btn" id="btnTheme" title="切换深浅色">☀️</button>
   <button class="btn" id="btnFav">⭐ 收藏</button>
@@ -431,7 +431,8 @@ function yuyuStart2D(){
   const stage = document.getElementById('stage');
   const c = document.createElement('canvas'); c.width = innerWidth; c.height = innerHeight;
   stage.appendChild(c); const g = c.getContext('2d');
-  const COLORS = ['#262b42','#8089a6','#d9d8e4','#4f74c9','#b34a6b','#6f9a7a'];
+  const COLORS = ['#3a3646','#8089a6','#d9d8e4','#4f74c9','#b34a6b','#6f9a7a'];
+  const ALPHA  = [.30, .38, .46, .32, .34, .34];
   const SCENES = { night:'#05060b', aurora:'#061217', neon:'#0e0614', dawn:'#140c0f' };
   const POSES = {
     stand:[0,0,0], forward:[-.85,0,.1], bend:[-.35,.95,.3],
@@ -447,8 +448,9 @@ function yuyuStart2D(){
   }
 
   function legGeom(){
-    const cx = innerWidth/2, hipY = innerHeight*.30;
-    const L = Math.min(innerHeight*.19, 170);
+    const cx = innerWidth/2;
+    const L = Math.min(innerHeight*.42, 300);
+    const hipY = -L*.18;
     const [hx, hz, ax] = POSES[st.pose] || POSES.stand;
     const kx = cx + Math.sin(hz)*L*.9;
     const ky = hipY + Math.cos(hx)*L*.9;
@@ -458,39 +460,54 @@ function yuyuStart2D(){
   }
   function legPath(G){
     /* 解剖轮廓：髋→股四头肌→膝收窄→腓肠肌隆起→细脚踝 */
-    const r1 = G.L*.17, rKnee = G.L*.095, rCalf = G.L*.115, rAnkle = G.L*.052;
+    const r1 = G.L*.23, rKnee = G.L*.115, rCalf = G.L*.16, rAnkle = G.L*.058;
     const tx = (G.cx + G.kx)/2, ty = (G.hipY + G.ky)/2;
     const cx1 = G.kx + (G.fx - G.kx)*.36, cy1 = G.ky + (G.fy - G.ky)*.36;
     g.beginPath();
     g.moveTo(G.cx - r1, G.hipY);
-    g.bezierCurveTo(G.cx - r1*.95, ty, G.kx - rKnee*1.15, G.ky - G.L*.12, G.kx - rKnee, G.ky);
-    g.bezierCurveTo(cx1 - rCalf*.95, cy1 - G.L*.05, G.fx - rAnkle*1.3, G.fy - G.L*.14, G.fx - rAnkle, G.fy);
+    g.bezierCurveTo(G.cx - r1*1.05, ty, G.kx - rKnee*1.2, G.ky - G.L*.12, G.kx - rKnee, G.ky);
+    g.bezierCurveTo(cx1 - rCalf*1.12, cy1 - G.L*.02, G.fx - rAnkle*1.3, G.fy - G.L*.14, G.fx - rAnkle, G.fy);
     g.lineTo(G.fx + rAnkle, G.fy);
-    g.bezierCurveTo(G.fx + rAnkle*1.3, G.fy - G.L*.14, cx1 + rCalf*.95, cy1 - G.L*.05, G.kx + rKnee, G.ky);
-    g.bezierCurveTo(G.kx + rKnee*1.15, G.ky - G.L*.12, G.cx + r1*.95, ty, G.cx + r1, G.hipY);
+    g.bezierCurveTo(G.fx + rAnkle*1.3, G.fy - G.L*.14, cx1 + rCalf*1.12, cy1 - G.L*.02, G.kx + rKnee, G.ky);
+    g.bezierCurveTo(G.kx + rKnee*1.2, G.ky - G.L*.12, G.cx + r1*1.05, ty, G.cx + r1, G.hipY);
     g.closePath();
+  }
+  function skinGrad(G){
+    const sg = g.createLinearGradient(G.cx - G.L*.2, 0, G.cx + G.L*.2, 0);
+    sg.addColorStop(0,   '#d8a487');
+    sg.addColorStop(.26, '#fbdac0');
+    sg.addColorStop(.58, '#f7cfb2');
+    sg.addColorStop(1,   '#d09a7e');
+    return sg;
   }
   function draw(){
     g.clearRect(0,0,c.width,c.height);
     const G = legGeom();
     /* 展台 */
     g.fillStyle = 'rgba(16,19,31,.9)';
-    g.beginPath(); g.ellipse(G.cx, G.fy + G.L*.14, G.L*1.1, G.L*.16, 0, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.ellipse(G.cx, G.fy + G.L*.14, G.L*.68, G.L*.11, 0, 0, Math.PI*2); g.fill();
     g.strokeStyle = '#4fe3d0'; g.lineWidth = 2; g.stroke();
-    /* 皮肤底 */
-    g.fillStyle = '#f3cdb4'; legPath(G); g.fill();
-    /* 丝袜 */
+    /* 肉色皮肤底：暖调体积渐变 + 血色晕染 */
+    g.fillStyle = skinGrad(G); legPath(G); g.fill();
+    [[G.cx, G.hipY + G.L*.22, G.L*.24], [G.kx, G.ky, G.L*.13]].forEach(([px,py,r]) => {
+      const rg = g.createRadialGradient(px,py,0,px,py,r);
+      rg.addColorStop(0,'rgba(226,128,108,.24)'); rg.addColorStop(1,'rgba(226,128,108,0)');
+      g.fillStyle = rg; g.beginPath(); g.arc(px,py,r,0,Math.PI*2); g.fill();
+    });
+    /* 半透明丝袜：肉色从织物下透出来 */
     g.save(); legPath(G); g.clip();
+    g.globalAlpha = ALPHA[st.color];
     g.fillStyle = COLORS[st.color]; g.fillRect(0,0,c.width,c.height);
+    g.globalAlpha = 1;
     /* 侧边高光 */
     const grad = g.createLinearGradient(G.cx - G.L*.2, 0, G.cx + G.L*.2, 0);
-    grad.addColorStop(0,'rgba(255,255,255,.18)'); grad.addColorStop(.4,'rgba(255,255,255,0)');
-    grad.addColorStop(1,'rgba(124,156,255,.28)');
+    grad.addColorStop(0,'rgba(255,240,225,.20)'); grad.addColorStop(.4,'rgba(255,255,255,0)');
+    grad.addColorStop(1,'rgba(124,156,255,.22)');
     g.fillStyle = grad; g.fillRect(0,0,c.width,c.height);
     /* 湿痕 */
     st.wet.forEach(w => {
       const rg = g.createRadialGradient(w.x,w.y,0,w.x,w.y,w.r);
-      rg.addColorStop(0,'rgba(4,6,14,.75)'); rg.addColorStop(1,'rgba(4,6,14,0)');
+      rg.addColorStop(0,'rgba(18,14,28,.68)'); rg.addColorStop(1,'rgba(18,14,28,0)');
       g.fillStyle = rg; g.beginPath(); g.arc(w.x,w.y,w.r,0,Math.PI*2); g.fill();
     });
     /* 泡沫 */
@@ -500,7 +517,7 @@ function yuyuStart2D(){
     });
     /* 破洞：露出皮肤 */
     st.tears.forEach(t => {
-      g.fillStyle = '#f3cdb4'; g.beginPath();
+      g.fillStyle = skinGrad(G); g.beginPath();
       for (let i=0;i<=10;i++){
         const a = i/10*Math.PI*2, rr = t.r*(.6+((i*37)%10)/18);
         const px = t.x+Math.cos(a)*rr, py = t.y+Math.sin(a)*rr;
@@ -509,15 +526,21 @@ function yuyuStart2D(){
       g.closePath(); g.fill();
     });
     g.restore();
-    /* 袜口 + 圆顶 */
-    g.fillStyle = COLORS[st.color];
-    g.beginPath(); g.ellipse(G.cx, G.hipY, G.L*.18, G.L*.055, 0, 0, Math.PI*2); g.fill();
+    /* 袜口 + 圆顶：肉色底 + 半透明丝袜 */
+    g.fillStyle = skinGrad(G);
+    g.beginPath(); g.ellipse(G.cx, G.hipY, G.L*.23, G.L*.055, 0, 0, Math.PI*2); g.fill();
+    g.globalAlpha = ALPHA[st.color]; g.fillStyle = COLORS[st.color];
+    g.beginPath(); g.ellipse(G.cx, G.hipY, G.L*.23, G.L*.055, 0, 0, Math.PI*2); g.fill();
+    g.globalAlpha = 1;
     g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 4;
-    g.beginPath(); g.moveTo(G.cx - G.L*.18, G.hipY + 12);
-    g.lineTo(G.cx + G.L*.18, G.hipY + 12); g.stroke();
-    /* 脚 */
-    g.fillStyle = COLORS[st.color];
+    g.beginPath(); g.moveTo(G.cx - G.L*.23, G.hipY + 12);
+    g.lineTo(G.cx + G.L*.23, G.hipY + 12); g.stroke();
+    /* 脚：肉色底 + 半透明丝袜 */
+    g.fillStyle = skinGrad(G);
     g.beginPath(); g.ellipse(G.fx + 16, G.fy + G.L*.04, G.L*.15, G.L*.06, .15, 0, Math.PI*2); g.fill();
+    g.globalAlpha = ALPHA[st.color]; g.fillStyle = COLORS[st.color];
+    g.beginPath(); g.ellipse(G.fx + 16, G.fy + G.L*.04, G.L*.15, G.L*.06, .15, 0, Math.PI*2); g.fill();
+    g.globalAlpha = 1;
     /* 水滴 */
     st.drops.forEach(d => {
       g.fillStyle = 'rgba(191,216,255,.9)';
@@ -622,8 +645,10 @@ controls.minDistance = .9;
 controls.maxDistance = 6.5;
 controls.maxPolarAngle = Math.PI * .82;
 
-const hemi = new THREE.HemisphereLight(0x2a3560, 0x05060b, .85); scene.add(hemi);
-const key = new THREE.DirectionalLight(0xdde4ff, 1.6); key.position.set(2.4, 3.4, 2.6); scene.add(key);
+const hemi = new THREE.HemisphereLight(0x3a4266, 0x3a241c, .95); scene.add(hemi);
+const key = new THREE.DirectionalLight(0xfff0e2, 1.9); key.position.set(2.4, 3.4, 2.6); scene.add(key);
+/* 暖肤补光：让肉色有血色与体积感，不被冷色氛围光染灰 */
+const skinFill = new THREE.DirectionalLight(0xffd2b6, 1.05); skinFill.position.set(-1.6, 1.0, 2.8); scene.add(skinFill);
 const rim1 = new THREE.PointLight(0x7c9cff, 14, 9); rim1.position.set(-2.4, 1.8, -1.6); scene.add(rim1);
 const rim2 = new THREE.PointLight(0xb47cff, 10, 8); rim2.position.set(2.2, .5, -2.2); scene.add(rim2);
 const rim3 = new THREE.PointLight(0x4fe3d0, 7, 7);  rim3.position.set(-1.6, .2, 2.2);  scene.add(rim3);
@@ -654,13 +679,13 @@ const texAlb = new THREE.CanvasTexture(cvAlb.c);
 
 const wetU = { uWet:{value:texWet}, uGloss:{value:texGloss}, uWetGloss:{value:.08} };
 const MATS = {
-  sheer:  { label:'薄透',   color:0x46507c, rough:.54, clear:.45,  sheen:.95, wetDark:.88, wetGloss:.08 },
-  velvet: { label:'天鹅绒', color:0x2c3350, rough:.90, clear:.08,  sheen:1.0, wetDark:.96, wetGloss:.06 },
-  satin:  { label:'亮缎',   color:0x5a6594, rough:.26, clear:.95,  sheen:.6,  wetDark:.55, wetGloss:.05 },
-  mesh:   { label:'网眼',   color:0x3a4468, rough:.62, clear:.25,  sheen:.45, wetDark:.80, wetGloss:.10 },
+  sheer:  { label:'薄透',   rough:.54, clear:.45,  sheen:.95, alpha:.30, wetDark:.88, wetGloss:.08 },
+  velvet: { label:'天鹅绒', rough:.90, clear:.08,  sheen:1.0, alpha:.54, wetDark:.96, wetGloss:.06 },
+  satin:  { label:'亮缎',   rough:.26, clear:.95,  sheen:.6,  alpha:.40, wetDark:.55, wetGloss:.05 },
+  mesh:   { label:'网眼',   rough:.62, clear:.25,  sheen:.45, alpha:.26, wetDark:.80, wetGloss:.10 },
 };
 const COLORS = [
-  { name:'夜黑', hex:0x3b425e }, { name:'雾灰', hex:0x8c95b0 },
+  { name:'夜黑', hex:0x3a3646 }, { name:'雾灰', hex:0x8c95b0 },
   { name:'奶白', hex:0xd9d8e4 }, { name:'星蓝', hex:0x5478cc },
   { name:'绯红', hex:0xb34a6b }, { name:'抹茶', hex:0x6f9a7a },
 ];
@@ -699,7 +724,7 @@ function drawPattern(){
     }
   }
   /* 丝袜织纹：极细密斜纹，近看有布面质感 */
-  x.strokeStyle = 'rgba(120,120,120,.075)'; x.lineWidth = 1;
+  x.strokeStyle = 'rgba(110,110,110,.12)'; x.lineWidth = 1;
   for (let i = -TEX; i < TEX*2; i += 7){
     x.beginPath(); x.moveTo(i, 0); x.lineTo(i + TEX, TEX); x.stroke();
   }
@@ -721,28 +746,46 @@ function compose(){
 }
 
 /* ============ 腿：解剖曲线放样建模 ============ */
-/* 程序化肤质：柔和肤色斑驳 + 细微肌理，非纯色塑料 */
+/* 程序化肤质：暖调肉色 + 血色晕染 + 细微肌理，透出真实皮肤质感 */
 function makeSkinTex(){
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const x = c.getContext('2d');
-  x.fillStyle = '#f4d4bd'; x.fillRect(0,0,512,512);
-  for (let i = 0; i < 3200; i++){
-    const r = 2 + Math.random()*24;
-    x.fillStyle = `rgba(${218+Math.random()*32|0},${160+Math.random()*40|0},${136+Math.random()*34|0},.045)`;
+  const base = x.createLinearGradient(0, 0, 0, 512);
+  base.addColorStop(0,   '#fbdac0');
+  base.addColorStop(.45, '#f9d2b4');
+  base.addColorStop(.75, '#f5c8a9');
+  base.addColorStop(1,   '#ecc0a2');
+  x.fillStyle = base; x.fillRect(0, 0, 512, 512);
+  /* 血色晕染：冷暖交替的柔和红润，避免死板纯色 */
+  for (let i = 0; i < 140; i++){
+    const px = Math.random()*512, py = Math.random()*512, r = 18 + Math.random()*72;
+    const rg = x.createRadialGradient(px, py, 0, px, py, r);
+    const warm = Math.random() > .35;
+    rg.addColorStop(0, warm ? 'rgba(224,132,112,.075)' : 'rgba(255,236,214,.075)');
+    rg.addColorStop(1, 'rgba(224,132,112,0)');
+    x.fillStyle = rg; x.beginPath(); x.arc(px, py, r, 0, Math.PI*2); x.fill();
+  }
+  /* 细密肌肤纹理 */
+  for (let i = 0; i < 4200; i++){
+    const r = 1 + Math.random()*9;
+    x.fillStyle = `rgba(${214+Math.random()*32|0},${148+Math.random()*36|0},${124+Math.random()*30|0},.035)`;
     x.beginPath(); x.arc(Math.random()*512, Math.random()*512, r, 0, Math.PI*2); x.fill();
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 const skinMat = new THREE.MeshPhysicalMaterial({
-  color:0xffffff, map:makeSkinTex(), roughness:.46, metalness:0,
-  sheen:.35, sheenColor:new THREE.Color(0xffd9c8), clearcoat:.06, side:THREE.DoubleSide,
+  color:0xffffff, map:makeSkinTex(), roughness:.44, metalness:0,
+  sheen:.55, sheenColor:new THREE.Color(0xffc6a8), clearcoat:.05, clearcoatRoughness:.7,
+  emissive:0x5a2414, emissiveIntensity:.14, side:THREE.DoubleSide,
 });
+/* 丝袜半透明：肉色从织物下透出来，材质决定遮盖浓度 */
 const stockMat = new THREE.MeshPhysicalMaterial({
   color:COLORS[0].hex, roughness:.54, metalness:0,
+  transparent:true, opacity:MATS.sheer.alpha, depthWrite:true,
   clearcoat:.45, clearcoatRoughness:.45,
-  sheen:.95, sheenColor:new THREE.Color(0xd8e2ff),
-  map:texAlb, alphaMap:texTear, alphaTest:.5, side:THREE.DoubleSide,
+  sheen:.95, sheenColor:new THREE.Color(0xffe6d8),
+  map:texAlb, alphaMap:texTear, side:THREE.FrontSide,
 });
 stockMat.onBeforeCompile = (sh) => {
   sh.uniforms.uWet = wetU.uWet;
@@ -756,13 +799,20 @@ stockMat.onBeforeCompile = (sh) => {
      float o = 1.0 - texture2D(uGloss, vMapUv).r;
      roughnessFactor = mix(roughnessFactor, uWetGloss, clamp(w * 0.92 + o, 0.0, 1.0));`
   );
+  /* 湿水处织物更贴肉、遮盖略增，湿痕更明显 */
+  sh.fragmentShader = sh.fragmentShader.replace(
+    '#include <alphamap_fragment>',
+    `#include <alphamap_fragment>
+     float wA = 1.0 - texture2D(uWet, vMapUv).r;
+     diffuseColor.a *= mix(1.0, 1.42, clamp(wA, 0.0, 1.0));`
+  );
 };
 
 /* Catmull-Rom 放样：用截面序列生成平滑有机曲面 */
 function cr(p0,p1,p2,p3,t){
   return .5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t);
 }
-function loftY(sections, rings = 72, seg = 56, inflate = 1){
+function loftY(sections, rings = 72, seg = 56, inflate = 1, yOffset = 0){
   const n = sections.length, pos = [], uvs = [], idx = [];
   for (let i = 0; i < rings; i++){
     const f = i/(rings-1)*(n-1), j = Math.min(n-2, Math.floor(f)), t = f-j;
@@ -771,7 +821,8 @@ function loftY(sections, rings = 72, seg = 56, inflate = 1){
     for (let s = 0; s <= seg; s++){
       const a = s/seg*Math.PI*2;
       pos.push(Math.cos(a)*rx, y, z + Math.sin(a)*rz);
-      uvs.push(s/seg, i/(rings-1));
+      /* 整条腿统一 UV：大腿 v=0..0.52，小腿 v=0.52..1，膝盖无贴图接缝、湿痕连续 */
+      uvs.push(s/seg, Math.min(1, (yOffset - y) / 1.04));
     }
   }
   for (let i = 0; i < rings-1; i++) for (let s = 0; s < seg; s++){
@@ -810,58 +861,59 @@ const legRoot = new THREE.Group(); legRoot.position.set(0, 1.06, 0); scene.add(l
 
 /* 大腿：股四头肌饱满 → 膝上收窄，带自然前倾 */
 const THIGH_SEC = [
-  { y: .000, z: .000, rx:.092, rz:.104 },
-  { y: -.055, z: .012, rx:.101, rz:.114 },
-  { y: -.160, z: .020, rx:.093, rz:.104 },
-  { y: -.290, z: .016, rx:.078, rz:.086 },
-  { y: -.420, z: .006, rx:.060, rz:.065 },
-  { y: -.510, z: -.003, rx:.050, rz:.053 },
-  { y: -.540, z: -.006, rx:.048, rz:.051 },
+  { y: .280, z: -.006, rx:.112, rz:.122 },
+  { y: .140, z: -.003, rx:.108, rz:.118 },
+  { y: .000, z: .000, rx:.105, rz:.115 },
+  { y: -.055, z: .012, rx:.118, rz:.130 },
+  { y: -.160, z: .020, rx:.108, rz:.118 },
+  { y: -.290, z: .016, rx:.086, rz:.094 },
+  { y: -.420, z: .006, rx:.062, rz:.068 },
+  { y: -.510, z: -.003, rx:.052, rz:.054 },
+  { y: -.540, z: -.006, rx:.050, rz:.052 },
 ];
 const thigh = new THREE.Mesh(loftY(THIGH_SEC), skinMat);
-const thighS = new THREE.Mesh(loftY(THIGH_SEC, 72, 56, 1.032), stockMat);
+const thighS = new THREE.Mesh(loftY(THIGH_SEC, 72, 56, 1.028), stockMat);
 thigh.add(thighS); legRoot.add(thigh);
 /* 髋口平封：干净利落的截面，不再顶个圆球 */
-const hipCap = new THREE.Mesh(new THREE.SphereGeometry(.092, 28, 18), skinMat);
-hipCap.scale.set(1, .16, 1.13); hipCap.position.set(0, -.004, .002); legRoot.add(hipCap);
-const hipCapS = new THREE.Mesh(new THREE.SphereGeometry(.095, 28, 18), stockMat);
-hipCapS.scale.set(1, .16, 1.13); hipCapS.position.set(0, -.004, .002); legRoot.add(hipCapS);
+const hipCap = new THREE.Mesh(new THREE.SphereGeometry(.105, 28, 18), skinMat);
+hipCap.scale.set(1, .15, 1.095); hipCap.position.set(0, .276, -.004); legRoot.add(hipCap);
+const hipCapS = new THREE.Mesh(new THREE.SphereGeometry(.108, 28, 18), stockMat);
+hipCapS.scale.set(1, .15, 1.095); hipCapS.position.set(0, .276, -.004); legRoot.add(hipCapS);
 
 /* 袜口环（贴合大腿椭圆截面，可换平口/宽边/花边） */
-const bandGroup = new THREE.Group(); bandGroup.position.y = -.05; legRoot.add(bandGroup);
-const bandMat = new THREE.MeshStandardMaterial({ color:0x6d7bb0, roughness:.48, metalness:.05 });
-const bandMesh = new THREE.Mesh(new THREE.TorusGeometry(.114, .009, 12, 56), bandMat);
-bandMesh.rotation.x = Math.PI/2; bandMesh.scale.x = .886; bandMesh.position.z = .012;
+const bandGroup = new THREE.Group(); bandGroup.position.y = -.06; legRoot.add(bandGroup);
+const bandMat = new THREE.MeshStandardMaterial({ color:0x6d7bb0, roughness:.48, metalness:.05, transparent:true, opacity:.55 });
+const bandMesh = new THREE.Mesh(new THREE.TorusGeometry(.130, .007, 12, 56), bandMat);
+bandMesh.rotation.x = Math.PI/2; bandMesh.scale.x = .91; bandMesh.position.z = .012;
 bandGroup.add(bandMesh);
 const laceBeads = new THREE.Group();
 for (let i = 0; i < 26; i++){
   const a = i / 26 * Math.PI * 2;
-  const b = new THREE.Mesh(new THREE.SphereGeometry(.011, 10, 8), bandMat);
-  b.position.set(Math.cos(a)*.101, -.011, .012 + Math.sin(a)*.114);
+  const b = new THREE.Mesh(new THREE.SphereGeometry(.010, 10, 8), bandMat);
+  b.position.set(Math.cos(a)*.118, -.010, .012 + Math.sin(a)*.130);
   laceBeads.add(b);
 }
 laceBeads.visible = false; bandGroup.add(laceBeads);
 
-/* 膝盖：髌骨微突，贴合放样截面 */
+/* 膝盖：髌骨微突，嵌入截面消除接缝 */
 const knee = new THREE.Group(); knee.position.y = -.54; thigh.add(knee);
-const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(.048, 24, 18), skinMat);
-kneeCap.scale.set(1.0, .62, .95); kneeCap.position.z = .003; knee.add(kneeCap);
-const kneeCapS = new THREE.Mesh(new THREE.SphereGeometry(.050, 24, 18), stockMat);
-kneeCapS.scale.set(1.0, .62, .95); kneeCapS.position.z = .003; knee.add(kneeCapS);
+const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(.046, 24, 18), skinMat);
+kneeCap.scale.set(1.0, .52, .95); kneeCap.position.set(0, -.006, .003); knee.add(kneeCap);
+/* 丝袜层在膝盖处由统一 UV 的放样曲面连续覆盖，不再叠加球壳 */
 
-/* 小腿：膝下收窄 → 腓肠肌饱满后凸 → 跟腱收至细脚踝 */
+/* 小腿：膝下收窄 → 腓肠肌饱满隆起 → 跟腱收至细脚踝 */
 const CALF_SEC = [
-  { y: .000, z: .000, rx:.048, rz:.051 },
-  { y: -.050, z: -.006, rx:.046, rz:.049 },
-  { y: -.130, z: -.024, rx:.064, rz:.079 },
-  { y: -.205, z: -.030, rx:.063, rz:.081 },
-  { y: -.300, z: -.017, rx:.047, rz:.058 },
-  { y: -.400, z: -.005, rx:.033, rz:.039 },
-  { y: -.470, z: .000, rx:.026, rz:.031 },
-  { y: -.500, z: .002, rx:.026, rz:.030 },
+  { y: .000, z: .000, rx:.050, rz:.052 },
+  { y: -.050, z: -.006, rx:.047, rz:.050 },
+  { y: -.140, z: -.024, rx:.065, rz:.078 },
+  { y: -.210, z: -.030, rx:.068, rz:.084 },
+  { y: -.300, z: -.017, rx:.052, rz:.062 },
+  { y: -.400, z: -.005, rx:.035, rz:.040 },
+  { y: -.470, z: .000, rx:.029, rz:.033 },
+  { y: -.500, z: .002, rx:.029, rz:.032 },
 ];
-const calf = new THREE.Mesh(loftY(CALF_SEC), skinMat);
-const calfS = new THREE.Mesh(loftY(CALF_SEC, 72, 52, 1.032), stockMat);
+const calf = new THREE.Mesh(loftY(CALF_SEC, 72, 52, 1, .54), skinMat);
+const calfS = new THREE.Mesh(loftY(CALF_SEC, 72, 52, 1.028, .54), stockMat);
 calf.add(calfS); knee.add(calf);
 
 /* 脚踝 + 足部：脚跟、足弓、脚掌、脚趾的平滑放样 */
@@ -913,10 +965,11 @@ scene.add(disc, ring, ring2, shadow);
 /* ============ 贴图绘制 ============ */
 const hitPoint = new THREE.Vector3();
 const wetSpots = [];
-const stockMeshes = [thighS, calfS, hipCapS, kneeCapS, ankleCapS, ...footS.children];
-thighS.userData.vMap = { off:.52, sc:.46 };
-calfS.userData.vMap = { off:.04, sc:.42 };
-[hipCapS, kneeCapS, ankleCapS, ...footS.children].forEach(m => m.userData.vMap = { off:.47, sc:.07 });
+const stockMeshes = [thighS, calfS, hipCapS, ankleCapS, ...footS.children];
+/* 与 loftY 的统一 UV 对应：整条腿在同一张湿度/花纹画布上连续 */
+thighS.userData.vMap = calfS.userData.vMap = { off:0, sc:1 };
+hipCapS.userData.vMap = { off:0, sc:.02 };
+[ankleCapS, ...footS.children].forEach(m => m.userData.vMap = { off:.98, sc:.02 });
 
 function uvToCanvas(uv, mesh){
   if (!mesh.userData.vMap) return null;
@@ -1063,11 +1116,12 @@ function stepPose(dt){
 function applyMaterial(){
   const m = MATS[state.mat];
   stockMat.color.setHex(COLORS[state.color].hex);
+  stockMat.opacity = m.alpha;
   stockMat.roughness = m.rough;
   stockMat.clearcoat = m.clear;
   stockMat.sheen = m.sheen;
   wetU.uWetGloss.value = m.wetGloss;
-  bandMat.color.setHex(COLORS[state.color].hex).offsetHSL(0, .05, .14);
+  bandMat.color.setHex(COLORS[state.color].hex).offsetHSL(0, .02, .10);
   compose();
 }
 function applyLength(){
@@ -1075,16 +1129,15 @@ function applyLength(){
   thighS.visible = state.len !== 'knee';
   hipCapS.visible = state.len !== 'knee';
   calfS.visible = state.len !== 'full' ? true : true;
-  kneeCapS.visible = state.len === 'full';
   ankleCapS.visible = footS.visible = state.len === 'full';
-  bandGroup.position.y = state.len === 'knee' ? -.54 : -.05;
-  bandGroup.scale.setScalar(state.len === 'knee' ? .45 : 1);
+  bandGroup.position.y = state.len === 'knee' ? -.54 : -.06;
+  bandGroup.scale.setScalar(state.len === 'knee' ? .42 : 1);
   bandGroup.position.z = state.len === 'knee' ? -.006 : .012;
 }
 function applyBand(){
   bandMesh.geometry.dispose();
   const tube = state.band === 'wide' ? .022 : .009;
-  bandMesh.geometry = new THREE.TorusGeometry(.114, tube, 12, 56);
+  bandMesh.geometry = new THREE.TorusGeometry(.130, tube, 12, 56);
   laceBeads.visible = state.band === 'lace';
 }
 
@@ -1129,7 +1182,8 @@ function applyScene(name, silent = false){
   ringMat.color.setHex(s.ring); ringMat.emissive.setHex(s.ring);
   ring2Mat.color.setHex(s.ring2); ring2Mat.emissive.setHex(s.ring2);
   rim1.color.setHex(s.r1); rim2.color.setHex(s.r2); rim3.color.setHex(s.r3);
-  key.color.setHex(s.key); hemi.color.setHex(s.hemi);
+  key.color.setHex(s.key).lerp(new THREE.Color(0xffe5d0), .55); hemi.color.setHex(s.hemi);
+  skinFill.intensity = theme === 'light' ? 1.05 : 1.35;
   discMat.color.setHex(theme === 'light' ? 0xd2dcf2 : s.disc);
   ringMat.emissiveIntensity = theme === 'light' ? .35 : .9;
   ring2Mat.emissiveIntensity = theme === 'light' ? .2 : .5;
