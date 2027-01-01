@@ -7,7 +7,7 @@
 <meta name="description" content="雨屿 —— 星夜下的丝袜泼水互动实验室。Three.js 实时渲染，程序化生成，未用一张图片。">
 <style>
 /* =========================================================
-   雨屿 YUYU · Silk Rain Lab
+   雨屿 YUYU · Silk Rain Lab v2
    风格基因来自「星屿」：深夜蓝黑 · 品牌蓝玻璃 · 三色极光
    ========================================================= */
 :root{
@@ -44,8 +44,9 @@ body{
     radial-gradient(120% 90% at 70% -10%, #101426 0%, transparent 60%),
     radial-gradient(100% 80% at 15% 110%, #0b1020 0%, transparent 55%),
     var(--bg);
+  transition:background .8s;
 }
-.aurora{ position:absolute; border-radius:50%; filter:blur(90px); opacity:.32; pointer-events:none; }
+.aurora{ position:absolute; border-radius:50%; filter:blur(90px); opacity:.32; pointer-events:none; transition:background .8s; }
 .aurora.a1{ width:55vw; height:38vh; left:-12vw; top:-10vh; background:var(--a1); animation:drift1 26s var(--ease) infinite alternate; }
 .aurora.a2{ width:48vw; height:34vh; right:-14vw; top:6vh;  background:var(--a2); animation:drift2 31s var(--ease) infinite alternate; }
 .aurora.a3{ width:40vw; height:26vh; left:26vw; bottom:-12vh; background:var(--a3); opacity:.20; animation:drift1 37s var(--ease) infinite alternate-reverse; }
@@ -57,11 +58,9 @@ body{
 .shooting{ position:absolute; width:140px; height:1px; background:linear-gradient(90deg,transparent,#fff); opacity:0; transform:rotate(28deg); animation:shoot 9s linear infinite; }
 @keyframes shoot{ 0%,88%{ opacity:0; transform:translate(0,0) rotate(28deg);} 90%{ opacity:.8;} 97%{ opacity:0; transform:translate(-46vw,20vh) rotate(28deg);} 100%{opacity:0;} }
 
-/* ---------- 3D 舞台 ---------- */
 #stage{ position:fixed; inset:0; z-index:1; }
 #stage canvas{ display:block; }
 
-/* ---------- HUD 通用 ---------- */
 .hud{ position:fixed; z-index:5; }
 .panel{
   background:var(--glass-2);
@@ -74,16 +73,16 @@ body{
   appearance:none; border:0; cursor:pointer; color:var(--text-dim);
   background:var(--glass); border-radius:14px;
   font-size:13px; padding:9px 14px; letter-spacing:.02em;
-  transition:all .22s var(--ease);
+  transition:all .22s var(--ease); white-space:nowrap;
 }
 .btn:hover{ background:var(--glass-hi); color:var(--text); transform:translateY(-1px); }
 .btn.on{ background:var(--glass-hi); color:var(--text);
   box-shadow:inset 0 0 0 1px rgba(124,156,255,.45), 0 0 14px rgba(124,156,255,.25); }
-.btn.primary{
-  background:var(--grad); color:#0a0c15; font-weight:600;
-}
+.btn.primary{ background:var(--grad); color:#0a0c15; font-weight:600; }
+.swatch{ width:30px; height:30px; border-radius:50%; border:2px solid transparent; cursor:pointer;
+  transition:all .2s var(--ease); }
+.swatch.on{ border-color:#fff; transform:scale(1.14); box-shadow:0 0 12px rgba(124,156,255,.6); }
 
-/* ---------- 顶栏 ---------- */
 #topbar{ top:0; left:0; right:0; display:flex; align-items:center; gap:14px;
   padding:calc(env(safe-area-inset-top,0px) + 14px) var(--pad-x) 0; }
 .brand{ display:flex; flex-direction:column; gap:2px; }
@@ -94,39 +93,49 @@ body{
 .chip{ font-size:11px; color:var(--text-mute); background:var(--glass);
   padding:6px 12px; border-radius:999px; backdrop-filter:blur(12px); }
 
-/* ---------- 提示条 ---------- */
 #hint{ top:calc(env(safe-area-inset-top,0px) + 62px); left:50%; transform:translateX(-50%);
   font-size:12px; color:var(--text-dim); background:var(--glass);
   padding:7px 16px; border-radius:999px; backdrop-filter:blur(12px);
   transition:opacity .5s; white-space:nowrap; }
 
-/* ---------- 右侧视角条 ---------- */
 #viewbar{ right:var(--pad-x); top:50%; transform:translateY(-50%);
   display:flex; flex-direction:column; gap:8px; padding:10px; }
 #viewbar .btn{ padding:8px 11px; font-size:12px; min-width:44px; text-align:center; }
 #viewbar .lbl{ font-size:10px; color:var(--text-mute); text-align:center; letter-spacing:.2em; margin:2px 0; }
 
-/* ---------- 底栏工具 ---------- */
-#toolbar{ bottom:calc(env(safe-area-inset-bottom,0px) + 14px); left:50%; transform:translateX(-50%);
-  display:flex; gap:8px; padding:10px; max-width:94vw; flex-wrap:wrap; justify-content:center; }
-#toolbar .btn{ padding:10px 15px; }
-#toolbar .btn .em{ margin-right:5px; }
+/* 底栏：道具条 + 功能条 */
+#dock{ bottom:calc(env(safe-area-inset-bottom,0px) + 14px); left:50%; transform:translateX(-50%);
+  display:flex; flex-direction:column; gap:6px; align-items:center; max-width:94vw; }
+#tools, #actions{ display:flex; gap:7px; padding:8px; flex-wrap:wrap; justify-content:center; }
+#tools .btn, #actions .btn{ padding:9px 13px; font-size:12.5px; }
+#actions .btn{ padding:8px 12px; font-size:12px; }
+#dock .em{ margin-right:4px; }
 
-/* ---------- 姿势抽屉 ---------- */
-#poseDrawer{ bottom:calc(env(safe-area-inset-bottom,0px) + 76px); left:50%;
-  transform:translateX(-50%) translateY(12px); padding:14px 16px;
-  display:none; gap:8px; flex-wrap:wrap; justify-content:center; max-width:92vw;
-  opacity:0; transition:all .28s var(--ease); }
-#poseDrawer.show{ display:flex; opacity:1; transform:translateX(-50%) translateY(0); }
-#poseDrawer .cap{ width:100%; text-align:center; font-size:11px; color:var(--text-mute);
-  letter-spacing:.3em; margin-bottom:2px; }
+/* 抽屉 */
+.drawer{ position:fixed; z-index:8; bottom:calc(env(safe-area-inset-bottom,0px) + 148px); left:50%;
+  transform:translateX(-50%) translateY(10px); padding:14px 18px;
+  display:none; flex-direction:column; gap:10px; max-width:min(620px,92vw); width:max-content;
+  opacity:0; transition:all .26s var(--ease); }
+.drawer.show{ display:flex; opacity:1; transform:translateX(-50%) translateY(0); }
+.drawer .cap{ font-size:11px; color:var(--text-mute); letter-spacing:.3em; text-align:center; }
+.drawer .row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
+.drawer .row .k{ font-size:11px; color:var(--text-mute); min-width:44px; text-align:right; }
 
-/* ---------- 指引弹层 ---------- */
+/* 拍照弹层 */
+#photoModal{ position:fixed; inset:0; z-index:22; display:none; align-items:center; justify-content:center;
+  background:rgba(5,6,11,.76); backdrop-filter:blur(12px); padding:20px; }
+#photoModal.show{ display:flex; }
+#photoModal .card{ padding:18px; border-radius:var(--r-lg); background:var(--bg-soft);
+  box-shadow:0 24px 80px rgba(0,0,0,.65); display:flex; flex-direction:column; gap:12px; align-items:center; }
+#photoModal img{ max-height:62vh; max-width:80vw; border-radius:14px; display:block; }
+#photoModal .tip{ font-size:11.5px; color:var(--text-mute); }
+
+/* 指引弹层 */
 #intro{ position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
   background:rgba(5,6,11,.62); backdrop-filter:blur(10px); padding:20px;
   opacity:0; pointer-events:none; transition:opacity .35s; }
 #intro.show{ opacity:1; pointer-events:auto; }
-#intro .card{ width:min(560px,94vw); padding:clamp(22px,4vw,36px); border-radius:var(--r-lg);
+#intro .card{ width:min(600px,94vw); padding:clamp(22px,4vw,36px); border-radius:var(--r-lg);
   background:linear-gradient(160deg, rgba(124,156,255,.10), rgba(180,124,255,.07) 55%, rgba(79,227,208,.06)), var(--bg-soft);
   box-shadow:0 24px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.07);
   max-height:86vh; overflow:auto; }
@@ -144,24 +153,26 @@ body{
 #intro .foot a{ color:var(--a3); text-decoration:none; }
 #intro .actions{ display:flex; gap:10px; margin-top:20px; justify-content:flex-end; }
 
-/* ---------- 加载 ---------- */
 #loading{ position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center;
   background:var(--bg); font-size:13px; color:var(--text-mute); letter-spacing:.2em;
   transition:opacity .4s; }
 #loading.hide{ opacity:0; pointer-events:none; visibility:hidden; transition:opacity .4s, visibility 0s .4s; }
-
-/* ---------- toast ---------- */
-#toast{ bottom:calc(env(safe-area-inset-bottom,0px) + 120px); left:50%; transform:translateX(-50%);
+#toast{ bottom:calc(env(safe-area-inset-bottom,0px) + 150px); left:50%; transform:translateX(-50%);
   font-size:12px; color:var(--text); background:var(--glass-hi); backdrop-filter:blur(14px);
-  padding:8px 18px; border-radius:999px; opacity:0; transition:opacity .3s; pointer-events:none; }
+  padding:8px 18px; border-radius:999px; opacity:0; transition:opacity .3s; pointer-events:none; z-index:12; }
 #toast.show{ opacity:1; }
 
 @media (max-width:640px){
-  #toolbar{ gap:6px; padding:8px; }
-  #toolbar .btn{ padding:8px 11px; font-size:12px; }
-  #viewbar{ padding:6px; }
+  #dock{ bottom:calc(env(safe-area-inset-bottom,0px) + 8px); }
+  #tools, #actions{ gap:5px; padding:6px; }
+  #tools .btn, #actions .btn{ padding:6px 9px; font-size:11.5px; }
+  #viewbar{ padding:6px; gap:6px; }
   #viewbar .btn{ padding:6px 8px; font-size:12px; min-width:36px; }
+  #viewbar .lbl{ display:none; }
+  .drawer{ bottom:calc(env(safe-area-inset-bottom,0px) + 168px); padding:12px; }
+  .drawer .row .k{ min-width:36px; }
   #hint{ display:none; }
+  #chipVer{ display:none; }
 }
 </style>
 </head>
@@ -175,20 +186,19 @@ body{
 
 <div id="stage"></div>
 
-<!-- 顶栏 -->
 <header class="hud" id="topbar">
   <div class="brand">
     <span class="name">雨屿</span>
     <span class="sub">SILK RAIN LAB</span>
   </div>
-  <span class="chip">开发版预览 · v1</span>
+  <span class="chip" id="chipVer">开发版预览 · v2</span>
   <span class="sp"></span>
+  <button class="btn" id="btnFav">⭐ 收藏</button>
   <button class="btn" id="btnGuide">新手指引</button>
 </header>
 
 <div class="hud" id="hint">点身上泼水 · 按住拖动连续浇 · 空白处拖动转视角</div>
 
-<!-- 视角 -->
 <nav class="hud panel" id="viewbar">
   <span class="lbl">视角</span>
   <button class="btn" data-view="close">近</button>
@@ -201,59 +211,146 @@ body{
   <button class="btn" id="zoomReset">复位</button>
 </nav>
 
-<!-- 姿势抽屉 -->
-<nav class="hud panel" id="poseDrawer">
+<!-- 动作抽屉 -->
+<nav class="hud panel drawer" id="drawerPose">
   <span class="cap">腿 部 动 作</span>
-  <button class="btn" data-pose="stand">站立</button>
-  <button class="btn" data-pose="forward">前伸</button>
-  <button class="btn" data-pose="bend">屈膝</button>
-  <button class="btn" data-pose="side">侧抬</button>
-  <button class="btn" data-pose="cross">交叉</button>
-  <button class="btn" data-pose="tiptoe">踮脚</button>
+  <div class="row">
+    <button class="btn" data-pose="stand">站立</button>
+    <button class="btn" data-pose="forward">前伸</button>
+    <button class="btn" data-pose="bend">屈膝</button>
+    <button class="btn" data-pose="side">侧抬</button>
+    <button class="btn" data-pose="cross">交叉</button>
+    <button class="btn" data-pose="tiptoe">踮脚</button>
+  </div>
 </nav>
 
-<!-- 工具 -->
-<nav class="hud panel" id="toolbar">
-  <button class="btn on" data-tool="water"><span class="em">💧</span>清水</button>
-  <button class="btn" data-tool="rain"><span class="em">🌧️</span>细雨</button>
-  <button class="btn" data-tool="dry"><span class="em">🌬️</span>擦干</button>
-  <button class="btn" id="btnSplash"><span class="em">🤲</span>一捧水</button>
-  <button class="btn" id="btnSlow"><span class="em">🐢</span>慢动作</button>
-  <button class="btn" id="btnSway"><span class="em">🦵</span>摆动</button>
-  <button class="btn" id="btnPose"><span class="em">🧘</span>动作</button>
-  <button class="btn" id="btnReset"><span class="em">✨</span>擦净重来</button>
-  <button class="btn primary" id="btnPhoto"><span class="em">📷</span>拍照</button>
+<!-- 场景抽屉 -->
+<nav class="hud panel drawer" id="drawerScene">
+  <span class="cap">场 景</span>
+  <div class="row">
+    <button class="btn" data-scene="night">🌌 星夜展台</button>
+    <button class="btn" data-scene="aurora">❄️ 极光雪原</button>
+    <button class="btn" data-scene="neon">🌆 霓虹雨巷</button>
+    <button class="btn" data-scene="dawn">🌅 晨曦温室</button>
+  </div>
 </nav>
+
+<!-- 衣橱抽屉 -->
+<nav class="hud panel drawer" id="drawerWardrobe">
+  <span class="cap">衣 橱</span>
+  <div class="row"><span class="k">颜色</span><div class="row" id="swColors"></div></div>
+  <div class="row"><span class="k">材质</span>
+    <button class="btn" data-mat="sheer">薄透</button>
+    <button class="btn" data-mat="velvet">天鹅绒</button>
+    <button class="btn" data-mat="satin">亮缎</button>
+    <button class="btn" data-mat="mesh">网眼</button>
+  </div>
+  <div class="row"><span class="k">花纹</span>
+    <button class="btn" data-pat="plain">纯色</button>
+    <button class="btn" data-pat="diamond">菱格</button>
+    <button class="btn" data-pat="stripe">竖纹</button>
+    <button class="btn" data-pat="star">星点</button>
+    <button class="btn" data-pat="fishnet">渔网</button>
+  </div>
+  <div class="row"><span class="k">长度</span>
+    <button class="btn" data-len="full">连裤</button>
+    <button class="btn" data-len="thigh">长筒</button>
+    <button class="btn" data-len="knee">中筒</button>
+  </div>
+  <div class="row"><span class="k">袜口</span>
+    <button class="btn" data-band="thin">平口</button>
+    <button class="btn" data-band="wide">宽边</button>
+    <button class="btn" data-band="lace">花边</button>
+  </div>
+</nav>
+
+<!-- 收藏抽屉 -->
+<nav class="hud panel drawer" id="drawerFav">
+  <span class="cap">收 藏 这 一 套</span>
+  <div class="row">
+    <button class="btn primary" id="btnSaveFav">＋ 收藏当前搭配</button>
+    <button class="btn" id="btnCopyLink">🔗 复制这一双的链接</button>
+  </div>
+  <div class="row" id="favList" style="max-height:180px; overflow:auto;"></div>
+</nav>
+
+<!-- 画幅抽屉 -->
+<nav class="hud panel drawer" id="drawerAspect">
+  <span class="cap">画 幅</span>
+  <div class="row">
+    <button class="btn" data-aspect="full">原图</button>
+    <button class="btn" data-aspect="916">9:16</button>
+    <button class="btn" data-aspect="34">3:4</button>
+    <button class="btn" data-aspect="11">1:1</button>
+  </div>
+</nav>
+
+<!-- 底栏 -->
+<div class="hud" id="dock">
+  <nav class="panel" id="tools">
+    <button class="btn on" data-tool="water"><span class="em">💧</span>清水</button>
+    <button class="btn" data-tool="dryer"><span class="em">🌬️</span>吹风机</button>
+    <button class="btn" data-tool="oil"><span class="em">✨</span>亮油</button>
+    <button class="btn" data-tool="foam"><span class="em">🫧</span>泡沫</button>
+    <button class="btn" data-tool="hand"><span class="em">✋</span>手</button>
+    <button class="btn" data-tool="tear"><span class="em">✂️</span>撕破</button>
+  </nav>
+  <nav class="panel" id="actions">
+    <button class="btn" id="btnRain"><span class="em">🌧️</span>细雨</button>
+    <button class="btn" id="btnSplash"><span class="em">🤲</span>一捧水</button>
+    <button class="btn" id="btnSlow"><span class="em">🐢</span>慢动作</button>
+    <button class="btn" id="btnSway"><span class="em">🦵</span>摆动</button>
+    <button class="btn" id="btnPose"><span class="em">🧘</span>动作</button>
+    <button class="btn" id="btnWardrobe"><span class="em">👗</span>衣橱</button>
+    <button class="btn" id="btnScene"><span class="em">🌌</span>场景</button>
+    <button class="btn" id="btnReset"><span class="em">✨</span>擦净重来</button>
+    <button class="btn primary" id="btnPhoto"><span class="em">📷</span>拍照</button>
+  </nav>
+</div>
 
 <div class="hud" id="toast"></div>
+
+<!-- 拍照弹层 -->
+<div id="photoModal">
+  <div class="card panel">
+    <img id="photoImg" alt="雨屿快照">
+    <div class="tip">长按图片可以保存</div>
+    <div class="row" style="display:flex; gap:8px;">
+      <button class="btn" id="btnAspect">画幅</button>
+      <button class="btn" id="btnReRecord">换一张</button>
+      <button class="btn primary" id="btnSavePhoto">保存图片</button>
+      <button class="btn" id="btnClosePhoto">关闭</button>
+    </div>
+  </div>
+</div>
 
 <!-- 指引 -->
 <div id="intro">
   <div class="card">
     <h1>欢迎来到雨屿</h1>
     <div class="tag">WET DENIER LAB · 星夜下的丝袜泼水实验</div>
-    <p>一座悬浮在夜色里的实验台。台上是一只穿着丝袜的腿 —— 点它、浇它、摆弄它，看水花炸开、料子遇水变深、水珠挂住滑落。</p>
+    <p>一座悬浮在夜色里的实验台。台上是一只穿着丝袜的腿 —— 点它、浇它、吹它、换一身料子，再让它摆个动作，看水花炸开、料子遇水变深、水珠挂住滑落。</p>
     <h2>电 脑</h2>
     <ul>
-      <li><b>左键点身上</b> —— 泼水，按住拖动连续浇</li>
+      <li><b>左键点身上</b> —— 用当前道具作用；按住拖动连续操作</li>
       <li><b>左键点空白拖动</b> —— 转视角，滚轮缩放</li>
-      <li><b>快捷键</b> —— Q 换工具 · 空格 一捧水 · R 细雨 · S 慢动作 · 1–6 换动作 · 方向键转视角</li>
+      <li><b>快捷键</b> —— Q 换道具 · 空格 一捧水 · R 细雨 · S 慢动作 · 1–6 换动作 · 方向键转视角</li>
     </ul>
     <h2>手 机</h2>
     <ul>
-      <li><b>单指点身上</b> —— 泼水 / 拖动浇</li>
+      <li><b>单指点身上</b> —— 用道具 / 拖动操作</li>
       <li><b>单指空白拖动</b> —— 转视角，双指捏合缩放</li>
     </ul>
-    <h2>动 作（新增）</h2>
+    <h2>道 具</h2>
     <ul>
-      <li><b>动作面板</b> —— 站立 / 前伸 / 屈膝 / 侧抬 / 交叉 / 踮脚，动作之间平滑过渡</li>
-      <li><b>摆动开关</b> —— 打开后腿部会自己轻轻晃，配合细雨更好看</li>
+      <li><b>清水</b>泼湿，<b>吹风机</b>吹干，<b>亮油</b>打出高光，<b>泡沫</b>先抹再用水冲散</li>
+      <li><b>手</b>与<b>撕破</b>会在丝袜上扯出破洞，露出下面的皮肤；「擦净重来」复原</li>
     </ul>
-    <h2>小 玩 法</h2>
+    <h2>衣 橱 与 动 作</h2>
     <ul>
-      <li>料子吸水会<b>变深发亮</b>，水珠会顺着往下淌；「擦干」抹掉，「细雨」慢慢淋</li>
-      <li>「一捧水」一次浇一大片，「慢动作」把时间放慢看水花</li>
-      <li>「拍照」保存 9:16 竖图到本地</li>
+      <li>丝袜可换<b>颜色 / 材质 / 花纹 / 长度 / 袜口</b>：薄透、天鹅绒、亮缎、网眼遇水的深浅和光泽各不相同</li>
+      <li>腿部动作 <b>站立 / 前伸 / 屈膝 / 侧抬 / 交叉 / 踮脚</b> 平滑过渡，还能开自动摆动</li>
+      <li><b>场景</b>四套夜色氛围；<b>收藏</b>存搭配，<b>复制链接</b>分享这一双</li>
     </ul>
     <div class="foot">
       <b>技术</b> —— Three.js 实时渲染；腿部、丝袜、水、场景全部由程序实时生成，没有用一张图片。<br>
@@ -280,25 +377,22 @@ body{
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-/* ============ 星空装饰（CSS 层） ============ */
+/* ============ 星空装饰 ============ */
 (() => {
-  const box = document.getElementById('stars');
-  const box2 = document.getElementById('stars2');
-  let html = '';
-  for (let i = 0; i < 130; i++) {
-    const s = Math.random() * 1.6 + .4;
-    html += `<i class="star" style="left:${Math.random()*100}%;top:${Math.random()*100}%;width:${s}px;height:${s}px;--d:${(Math.random()*3+1.6).toFixed(2)}s"></i>`;
+  let h1 = '', h2 = '';
+  for (let i = 0; i < 130; i++){
+    const s = Math.random()*1.6+.4;
+    h1 += `<i class="star" style="left:${Math.random()*100}%;top:${Math.random()*100}%;width:${s}px;height:${s}px;--d:${(Math.random()*3+1.6).toFixed(2)}s"></i>`;
   }
-  box.innerHTML = html;
-  let html2 = '';
-  for (let i = 0; i < 60; i++) {
-    const s = Math.random() * 1.2 + .3;
-    html2 += `<i class="star" style="left:${Math.random()*100}%;top:${Math.random()*100}%;width:${s}px;height:${s}px;--d:${(Math.random()*4+2).toFixed(2)}s"></i>`;
+  for (let i = 0; i < 60; i++){
+    const s = Math.random()*1.2+.3;
+    h2 += `<i class="star" style="left:${Math.random()*100}%;top:${Math.random()*100}%;width:${s}px;height:${s}px;--d:${(Math.random()*4+2).toFixed(2)}s"></i>`;
   }
-  box2.innerHTML = html2;
+  document.getElementById('stars').innerHTML = h1;
+  document.getElementById('stars2').innerHTML = h2;
 })();
 
-/* ============ 场景基础 ============ */
+/* ============ 场景 ============ */
 const stage = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, preserveDrawingBuffer:true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -308,12 +402,9 @@ stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, innerWidth/innerHeight, .1, 60);
-const VIEWS = {
-  close:[0, .95, 1.9], front:[0, 1.02, 3.1], side:[2.9, 1.05, .9], back:[-.4, 1.25, -3.1],
-};
+const VIEWS = { close:[0,.95,1.9], front:[0,1.02,3.1], side:[2.9,1.05,.9], back:[-.4,1.25,-3.1] };
 camera.position.set(...VIEWS.front);
 const HOME = camera.position.clone();
-
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, .98, 0);
 controls.enableDamping = true;
@@ -322,58 +413,146 @@ controls.minDistance = .9;
 controls.maxDistance = 6.5;
 controls.maxPolarAngle = Math.PI * .82;
 
-/* 灯光：主光 + 品牌色轮廓光（呼应星屿三色） */
-scene.add(new THREE.HemisphereLight(0x2a3560, 0x05060b, .85));
+const hemi = new THREE.HemisphereLight(0x2a3560, 0x05060b, .85); scene.add(hemi);
 const key = new THREE.DirectionalLight(0xdde4ff, 1.6); key.position.set(2.4, 3.4, 2.6); scene.add(key);
 const rim1 = new THREE.PointLight(0x7c9cff, 14, 9); rim1.position.set(-2.4, 1.8, -1.6); scene.add(rim1);
 const rim2 = new THREE.PointLight(0xb47cff, 10, 8); rim2.position.set(2.2, .5, -2.2); scene.add(rim2);
 const rim3 = new THREE.PointLight(0x4fe3d0, 7, 7);  rim3.position.set(-1.6, .2, 2.2);  scene.add(rim3);
 
-/* ============ 湿度贴图（一块白布，泼到哪黑到哪） ============ */
-const WET_C = 1024;
-const wetCanvas = document.createElement('canvas');
-wetCanvas.width = WET_C; wetCanvas.height = WET_C;
-const wctx = wetCanvas.getContext('2d');
-wctx.fillStyle = '#ffffff'; wctx.fillRect(0, 0, WET_C, WET_C);
-const wetTex = new THREE.CanvasTexture(wetCanvas);
-wetTex.anisotropy = 4;
+/* ============ 多层贴图系统 ============
+   wet     : 白=干 黑=湿（控制变深 + 粗糙度高光）
+   gloss   : 白=普通 黑=亮油（只加光泽）
+   pattern : 白底花纹（乘到反照率上）
+   foam    : 透明底白泡沫（盖在最上层）
+   tear    : 白=完整 黑=破洞（alphaMap）
+   albedo  : 以上合成后的最终 map
+*/
+const TEX = 1024;
+function mkCanvas(white = true){
+  const c = document.createElement('canvas'); c.width = c.height = TEX;
+  const x = c.getContext('2d');
+  if (white){ x.fillStyle = '#fff'; x.fillRect(0, 0, TEX, TEX); }
+  return { c, x };
+}
+const cvWet = mkCanvas(), cvGloss = mkCanvas(), cvPat = mkCanvas(), cvFoam = mkCanvas(false), cvTear = mkCanvas(), cvAlb = mkCanvas();
+const texWet = new THREE.CanvasTexture(cvWet.c);
+const texGloss = new THREE.CanvasTexture(cvGloss.c);
+const texPat = new THREE.CanvasTexture(cvPat.c);
+const texFoam = new THREE.CanvasTexture(cvFoam.c);
+const texTear = new THREE.CanvasTexture(cvTear.c);
+const texAlb = new THREE.CanvasTexture(cvAlb.c);
+[texWet, texGloss, texPat, texFoam, texTear, texAlb].forEach(t => t.anisotropy = 4);
+
+const wetU = { uWet:{value:texWet}, uGloss:{value:texGloss}, uWetGloss:{value:.08} };
+const MATS = {
+  sheer:  { label:'薄透',   color:0x46507c, rough:.42, clear:.9,  sheen:.7,  wetDark:.88, wetGloss:.08 },
+  velvet: { label:'天鹅绒', color:0x2c3350, rough:.85, clear:.15, sheen:1.0, wetDark:.96, wetGloss:.06 },
+  satin:  { label:'亮缎',   color:0x5a6594, rough:.22, clear:1.0, sheen:.5,  wetDark:.55, wetGloss:.05 },
+  mesh:   { label:'网眼',   color:0x3a4468, rough:.55, clear:.4,  sheen:.35, wetDark:.80, wetGloss:.10 },
+};
+const COLORS = [
+  { name:'夜黑', hex:0x262b42 }, { name:'雾灰', hex:0x8089a6 },
+  { name:'奶白', hex:0xd9d8e4 }, { name:'星蓝', hex:0x4f74c9 },
+  { name:'绯红', hex:0xb34a6b }, { name:'抹茶', hex:0x6f9a7a },
+];
+const state = { tool:'water', pose:'stand', color:0, mat:'sheer', pat:'plain', len:'full', band:'thin', scene:'night', aspect:'full', raining:false, slowmo:false, swaying:false };
+
+function drawPattern(){
+  const x = cvPat.x;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, TEX, TEX);
+  x.lineCap = 'round';
+  if (state.pat === 'diamond'){
+    x.strokeStyle = 'rgba(150,150,150,.55)'; x.lineWidth = 3;
+    for (let i = -TEX; i < TEX*2; i += 64){
+      x.beginPath(); x.moveTo(i, 0); x.lineTo(i + TEX, TEX); x.stroke();
+      x.beginPath(); x.moveTo(i + TEX, 0); x.lineTo(i, TEX); x.stroke();
+    }
+  } else if (state.pat === 'stripe'){
+    x.fillStyle = 'rgba(155,155,155,.5)';
+    for (let i = 0; i < TEX; i += 40) x.fillRect(i, 0, 16, TEX);
+  } else if (state.pat === 'star'){
+    x.fillStyle = 'rgba(120,120,120,.65)';
+    for (let i = 0; i < 110; i++){
+      const a = Math.random()*TEX, b = Math.random()*TEX, r = 3 + Math.random()*4;
+      x.beginPath();
+      for (let k = 0; k < 8; k++){
+        const ang = k*Math.PI/4, rr = k%2 ? r*.4 : r;
+        const px = a + Math.cos(ang)*rr, py = b + Math.sin(ang)*rr;
+        k ? x.lineTo(px, py) : x.moveTo(px, py);
+      }
+      x.closePath(); x.fill();
+    }
+  } else if (state.pat === 'fishnet'){
+    x.strokeStyle = 'rgba(90,90,90,.8)'; x.lineWidth = 4;
+    for (let i = -TEX; i < TEX*2; i += 52){
+      x.beginPath(); x.moveTo(i, 0); x.lineTo(i + TEX, TEX); x.stroke();
+      x.beginPath(); x.moveTo(i + TEX, 0); x.lineTo(i, TEX); x.stroke();
+    }
+  }
+  texPat.needsUpdate = true;
+  compose();
+}
+function compose(){
+  const x = cvAlb.x;
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, TEX, TEX);
+  x.globalCompositeOperation = 'multiply'; x.drawImage(cvPat.c, 0, 0);
+  x.globalAlpha = MATS[state.mat].wetDark; x.drawImage(cvWet.c, 0, 0);
+  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  x.drawImage(cvFoam.c, 0, 0);
+  texAlb.needsUpdate = true;
+}
 
 /* ============ 腿：程序化建模 ============ */
-/* 骨架层级：podium → hip → thigh → knee → calf → ankle → foot */
 const skinMat = new THREE.MeshStandardMaterial({ color:0xf3cdb4, roughness:.55, metalness:0, side:THREE.DoubleSide });
 const stockMat = new THREE.MeshPhysicalMaterial({
-  color:0x46507c, roughness:.42, metalness:0,
+  color:COLORS[0].hex, roughness:.42, metalness:0,
   clearcoat:.9, clearcoatRoughness:.28,
   sheen:.7, sheenColor:new THREE.Color(0xaec0ff),
-  map:wetTex, side:THREE.DoubleSide,
+  map:texAlb, alphaMap:texTear, alphaTest:.5, side:THREE.DoubleSide,
 });
-/* 湿的地方：更黑更亮（粗糙度被压低 → 灯下出高光） */
 stockMat.onBeforeCompile = (sh) => {
+  sh.uniforms.uWet = wetU.uWet;
+  sh.uniforms.uGloss = wetU.uGloss;
+  sh.uniforms.uWetGloss = wetU.uWetGloss;
+  sh.fragmentShader = 'uniform sampler2D uWet;\nuniform sampler2D uGloss;\nuniform float uWetGloss;\n' + sh.fragmentShader;
   sh.fragmentShader = sh.fragmentShader.replace(
     '#include <roughnessmap_fragment>',
     `#include <roughnessmap_fragment>
-     float wet = 1.0 - texture2D(map, vMapUv).r;
-     roughnessFactor = mix(roughnessFactor, 0.08, wet * 0.92);`
+     float w = 1.0 - texture2D(uWet, vMapUv).r;
+     float o = 1.0 - texture2D(uGloss, vMapUv).r;
+     roughnessFactor = mix(roughnessFactor, uWetGloss, clamp(w * 0.92 + o, 0.0, 1.0));`
   );
 };
 
 function lathe(pts, seg = 40){ return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); }
+const legRoot = new THREE.Group(); legRoot.position.set(0, 1.06, 0); scene.add(legRoot);
 
-const legRoot = new THREE.Group();            // 髋
-legRoot.position.set(0, 1.06, 0);
-scene.add(legRoot);
-
-/* 大腿（0 → -0.54，向下）—— 收细比例，接近真实腿型 */
+/* 大腿（0 → -0.54） */
 const thighGeo = lathe([[.001,0],[.118,-.02],[.122,-.10],[.114,-.24],[.098,-.38],[.084,-.48],[.079,-.54]]);
-thighGeo.scale(.68, 1, 1);                    // 横向压扁，更像腿
+thighGeo.scale(.68, 1, 1);
 const thigh = new THREE.Mesh(thighGeo, skinMat);
-const thighS = new THREE.Mesh(thighGeo.clone(), stockMat);
-thighS.scale.setScalar(1.05);
+const thighS = new THREE.Mesh(thighGeo.clone(), stockMat); thighS.scale.setScalar(1.05);
 thigh.add(thighS); legRoot.add(thigh);
 const hipCap = new THREE.Mesh(new THREE.SphereGeometry(.118, 24, 16), skinMat);
-hipCap.scale.set(.68, .72, .82); hipCap.position.y = -.005; legRoot.add(hipCap);
+hipCap.scale.set(.68, .58, .82); hipCap.position.y = -.005; legRoot.add(hipCap);
 const hipCapS = new THREE.Mesh(new THREE.SphereGeometry(.123, 24, 16), stockMat);
-hipCapS.scale.set(.68, .72, .82); hipCapS.position.y = -.005; legRoot.add(hipCapS);
+hipCapS.scale.set(.68, .58, .82); hipCapS.position.y = -.005; legRoot.add(hipCapS);
+
+/* 袜口环（可换平口/宽边/花边） */
+const bandGroup = new THREE.Group(); bandGroup.position.y = -.055; legRoot.add(bandGroup);
+const bandMat = new THREE.MeshStandardMaterial({ color:0x6d7bb0, roughness:.5, metalness:.05 });
+const bandMesh = new THREE.Mesh(new THREE.TorusGeometry(.124, .010, 10, 48), bandMat);
+bandMesh.rotation.x = Math.PI/2; bandMesh.scale.x = .68;
+bandGroup.add(bandMesh);
+const laceBeads = new THREE.Group();
+for (let i = 0; i < 24; i++){
+  const a = i / 24 * Math.PI * 2;
+  const b = new THREE.Mesh(new THREE.SphereGeometry(.013, 10, 8), bandMat);
+  b.position.set(Math.cos(a)*.088, -.012, Math.sin(a)*.128);
+  laceBeads.add(b);
+}
+laceBeads.visible = false; bandGroup.add(laceBeads);
 
 /* 膝盖 */
 const knee = new THREE.Group(); knee.position.y = -.54; thigh.add(knee);
@@ -386,17 +565,13 @@ kneeCapS.scale.set(.68, 1, 1); knee.add(kneeCapS);
 const calfGeo = lathe([[.083,0],[.078,-.06],[.063,-.18],[.044,-.32],[.033,-.42],[.031,-.50]]);
 calfGeo.scale(.68, 1, 1);
 const calf = new THREE.Mesh(calfGeo, skinMat);
-const calfS = new THREE.Mesh(calfGeo.clone(), stockMat);
-calfS.scale.setScalar(1.06);
+const calfS = new THREE.Mesh(calfGeo.clone(), stockMat); calfS.scale.setScalar(1.06);
 calf.add(calfS); knee.add(calf);
 
-/* 脚踝 + 脚（跟、掌、趾三段胶囊拼一只简约的脚） */
+/* 脚踝 + 脚 */
 const ankle = new THREE.Group(); ankle.position.y = -.50; calf.add(ankle);
-const ankleCap = new THREE.Mesh(new THREE.SphereGeometry(.034, 18, 12), skinMat);
-ankle.add(ankleCap);
-const ankleCapS = new THREE.Mesh(new THREE.SphereGeometry(.039, 18, 12), stockMat);
-ankle.add(ankleCapS);
-
+const ankleCap = new THREE.Mesh(new THREE.SphereGeometry(.034, 18, 12), skinMat); ankle.add(ankleCap);
+const ankleCapS = new THREE.Mesh(new THREE.SphereGeometry(.039, 18, 12), stockMat); ankle.add(ankleCapS);
 function footMesh(mat, inflate = 1){
   const g = new THREE.Group();
   const heel = new THREE.Mesh(new THREE.SphereGeometry(.034*inflate, 16, 12), mat);
@@ -405,137 +580,144 @@ function footMesh(mat, inflate = 1){
   sole.rotation.x = Math.PI/2; sole.position.set(0, -.058*inflate, .07);
   const toe = new THREE.Mesh(new THREE.SphereGeometry(.030*inflate, 16, 12), mat);
   toe.scale.set(1.15, .72, 1); toe.position.set(0, -.052*inflate, .14);
-  g.add(heel, sole, toe);
-  return g;
+  g.add(heel, sole, toe); return g;
 }
 const foot = footMesh(skinMat, 1); ankle.add(foot);
 const footS = footMesh(stockMat, 1.16); ankle.add(footS);
 
-/* ============ 展台 ============ */
-const podium = new THREE.Group();
-const disc = new THREE.Mesh(
-  new THREE.CylinderGeometry(.62, .68, .10, 48),
-  new THREE.MeshStandardMaterial({ color:0x10131f, roughness:.28, metalness:.55 })
-);
-disc.position.y = -.62;
-const ring = new THREE.Mesh(
-  new THREE.TorusGeometry(.58, .012, 10, 80),
-  new THREE.MeshStandardMaterial({ color:0x4fe3d0, emissive:0x4fe3d0, emissiveIntensity:.9, roughness:.4 })
-);
-ring.rotation.x = Math.PI/2; ring.position.y = -.565;
-const ring2 = new THREE.Mesh(
-  new THREE.TorusGeometry(.66, .008, 10, 80),
-  new THREE.MeshStandardMaterial({ color:0x7c9cff, emissive:0x7c9cff, emissiveIntensity:.5, roughness:.4 })
-);
-ring2.rotation.x = Math.PI/2; ring2.position.y = -.672;
-podium.add(disc, ring, ring2);
-scene.add(podium);
-legRoot.position.y = 1.06;
+/* 展台 */
+const discMat = new THREE.MeshStandardMaterial({ color:0x10131f, roughness:.28, metalness:.55 });
+const ringMat = new THREE.MeshStandardMaterial({ color:0x4fe3d0, emissive:0x4fe3d0, emissiveIntensity:.9, roughness:.4 });
+const ring2Mat = new THREE.MeshStandardMaterial({ color:0x7c9cff, emissive:0x7c9cff, emissiveIntensity:.5, roughness:.4 });
+const disc = new THREE.Mesh(new THREE.CylinderGeometry(.62, .68, .10, 48), discMat); disc.position.y = -.62;
+const ring = new THREE.Mesh(new THREE.TorusGeometry(.58, .012, 10, 80), ringMat); ring.rotation.x = Math.PI/2; ring.position.y = -.565;
+const ring2 = new THREE.Mesh(new THREE.TorusGeometry(.66, .008, 10, 80), ring2Mat); ring2.rotation.x = Math.PI/2; ring2.position.y = -.672;
+scene.add(disc, ring, ring2);
 
-/* ============ 湿度绘制 ============ */
-/* uv 归一化：thigh → 上半 v∈[.52,1]，calf → 下半 v∈[.04,.46]，脚/关节贴中间带 */
-function paintWet(uv, mesh, erase){
-  if (!mesh.userData.vMap) return;
-  const { off, sc } = mesh.userData.vMap;
-  const x = uv.x * WET_C;
-  const y = (1 - (off + uv.y * sc)) * WET_C;
-  const r = 38 + Math.random() * 22;
-  wctx.save();
-  wctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
-  const g = wctx.createRadialGradient(x, y, 0, x, y, r);
-  if (erase){ g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); }
-  else { g.addColorStop(0, 'rgba(6,8,16,.88)'); g.addColorStop(.65, 'rgba(6,8,16,.4)'); g.addColorStop(1, 'rgba(6,8,16,0)'); }
-  wctx.fillStyle = g;
-  wctx.beginPath(); wctx.arc(x, y, r, 0, Math.PI*2); wctx.fill();
-  wctx.restore();
-  wetTex.needsUpdate = true;
-  if (!erase) wetSpots.push(new THREE.Vector3().copy(hitPoint));
-}
+/* ============ 贴图绘制 ============ */
+const hitPoint = new THREE.Vector3();
+const wetSpots = [];
+const stockMeshes = [thighS, calfS, hipCapS, kneeCapS, ankleCapS, ...footS.children];
 thighS.userData.vMap = { off:.52, sc:.46 };
 calfS.userData.vMap = { off:.04, sc:.42 };
 [hipCapS, kneeCapS, ankleCapS, ...footS.children].forEach(m => m.userData.vMap = { off:.47, sc:.07 });
 
+function uvToCanvas(uv, mesh){
+  if (!mesh.userData.vMap) return null;
+  const { off, sc } = mesh.userData.vMap;
+  return { x: uv.x * TEX, y: (1 - (off + uv.y * sc)) * TEX };
+}
+function blob(ctx, x, y, r, stops, erase = false){
+  ctx.save();
+  ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  stops.forEach(([p, c]) => g.addColorStop(p, c));
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function paintWet(uv, mesh, erase = false, power = 1){
+  const p = uvToCanvas(uv, mesh); if (!p) return;
+  const r = (38 + Math.random()*22) * power;
+  if (erase){
+    blob(cvWet.x, p.x, p.y, r, [[0,'rgba(0,0,0,1)'],[1,'rgba(0,0,0,0)']], true);
+  } else {
+    blob(cvWet.x, p.x, p.y, r, [[0,'rgba(6,8,16,.88)'],[.65,'rgba(6,8,16,.4)'],[1,'rgba(6,8,16,0)']]);
+    /* 清水冲散泡沫 */
+    blob(cvFoam.x, p.x, p.y, r*1.3, [[0,'rgba(0,0,0,1)'],[1,'rgba(0,0,0,0)']], true);
+    wetSpots.push(new THREE.Vector3().copy(hitPoint));
+  }
+  texWet.needsUpdate = true; texFoam.needsUpdate = true;
+  compose();
+}
+function paintGloss(uv, mesh){
+  const p = uvToCanvas(uv, mesh); if (!p) return;
+  blob(cvGloss.x, p.x, p.y, 44 + Math.random()*18, [[0,'rgba(0,0,0,.9)'],[1,'rgba(0,0,0,0)']]);
+  texGloss.needsUpdate = true;
+}
+function paintFoam(uv, mesh){
+  const p = uvToCanvas(uv, mesh); if (!p) return;
+  blob(cvFoam.x, p.x, p.y, 34 + Math.random()*16, [[0,'rgba(255,255,255,.92)'],[.65,'rgba(240,246,255,.55)'],[1,'rgba(240,246,255,0)']]);
+  texFoam.needsUpdate = true; compose();
+}
+function paintTear(uv, mesh, big = false){
+  const p = uvToCanvas(uv, mesh); if (!p) return;
+  const x = cvTear.x, r = big ? 46 : 26 + Math.random()*14;
+  x.save(); x.fillStyle = '#000'; x.beginPath();
+  const n = 11;
+  for (let i = 0; i <= n; i++){
+    const a = i/n*Math.PI*2, rr = r * (.55 + Math.random()*.65);
+    const px = p.x + Math.cos(a)*rr, py = p.y + Math.sin(a)*rr*.7;
+    i ? x.lineTo(px, py) : x.moveTo(px, py);
+  }
+  x.closePath(); x.fill(); x.restore();
+  texTear.needsUpdate = true;
+  for (let i = 0; i < 8; i++) spawnDrop(hitPoint, .6, 1.2, 0x46507c);
+}
+
 /* ============ 水珠粒子 ============ */
-const MAXP = 420;
+const MAXP = 460;
 const pGeo = new THREE.BufferGeometry();
 const pPos = new Float32Array(MAXP*3);
+const pCol = new Float32Array(MAXP*3);
 pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-const pMat = new THREE.PointsMaterial({ color:0xbfd8ff, size:.016, transparent:true, opacity:.9, depthWrite:false });
-const points = new THREE.Points(pGeo, pMat);
-scene.add(points);
-const drops = [];   // {x,y,z,vx,vy,vz,life}
-let pCursor = 0;
-function spawnDrop(p, spread = .5, up = 1.6){
-  const d = drops[pCursor % MAXP] || (drops[pCursor % MAXP] = {});
+pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const pMat = new THREE.PointsMaterial({ size:.016, transparent:true, opacity:.9, depthWrite:false, vertexColors:true });
+const points = new THREE.Points(pGeo, pMat); scene.add(points);
+const drops = [];
+let pCursor = 0, dropColor = 0xbfd8ff;
+const tmpC = new THREE.Color();
+function spawnDrop(p, spread = .5, up = 1.6, hex = null){
+  const i = pCursor % MAXP;
+  const d = drops[i] || (drops[i] = {});
   d.x = p.x; d.y = p.y; d.z = p.z;
   d.vx = (Math.random()-.5)*spread; d.vz = (Math.random()-.5)*spread;
   d.vy = Math.random()*up*.6 + up*.3;
   d.life = 1.1 + Math.random()*.5;
+  tmpC.setHex(hex ?? dropColor);
+  pCol[i*3] = tmpC.r; pCol[i*3+1] = tmpC.g; pCol[i*3+2] = tmpC.b;
   pCursor++;
 }
-const hitPoint = new THREE.Vector3();
-const wetSpots = [];   // 最近泼过的位置，用来滴落
 
 /* ============ 交互 ============ */
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-let tool = 'water';
+const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
 let painting = false;
-let downPos = null;
-const stockMeshes = [thighS, calfS, hipCapS, kneeCapS, ankleCapS, ...footS.children];
-
 function pick(e){
-  pointer.x = (e.clientX / innerWidth) * 2 - 1;
-  pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+  pointer.x = (e.clientX / innerWidth)*2 - 1;
+  pointer.y = -(e.clientY / innerHeight)*2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(stockMeshes, false);
-  return hits[0] || null;
+  return raycaster.intersectObjects(stockMeshes, false)[0] || null;
 }
-function paintAt(e, erase){
-  const hit = pick(e);
-  if (!hit) return false;
+function applyTool(hit){
   hitPoint.copy(hit.point);
-  paintWet(hit.uv, hit.object, erase);
-  if (!erase){
-    for (let i = 0; i < 10; i++) spawnDrop(hit.point, .9, 1.8);
-    showHintOnce();
-  }
-  return true;
+  const uv = hit.uv, m = hit.object;
+  if (state.tool === 'water'){ paintWet(uv, m); for(let i=0;i<10;i++) spawnDrop(hit.point,.9,1.8); showHintOnce(); }
+  else if (state.tool === 'dryer'){ paintWet(uv, m, true, 1.5); for(let i=0;i<4;i++) spawnDrop(hit.point,.35,.7,0xffcf6b); }
+  else if (state.tool === 'oil'){ paintGloss(uv, m); }
+  else if (state.tool === 'foam'){ paintFoam(uv, m); for(let i=0;i<3;i++) spawnDrop(hit.point,.3,.6,0xeaf4ff); }
+  else if (state.tool === 'hand'){ paintTear(uv, m, false); }
+  else if (state.tool === 'tear'){ paintTear(uv, m, true); }
 }
-
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  downPos = { x:e.clientX, y:e.clientY, t:performance.now() };
-  if (tool !== 'rain'){
-    const hit = pick(e);
-    if (hit){ painting = true; controls.enabled = false; paintAt(e, tool === 'dry'); }
-  }
+  if (state.raining) return;
+  const hit = pick(e);
+  if (hit){ painting = true; controls.enabled = false; applyTool(hit); }
 });
-renderer.domElement.addEventListener('pointermove', (e) => {
-  if (!painting) return;
-  paintAt(e, tool === 'dry');
-});
+renderer.domElement.addEventListener('pointermove', (e) => { if (painting) { const h = pick(e); if (h) applyTool(h); } });
 addEventListener('pointerup', () => { painting = false; controls.enabled = true; });
 
-/* 细雨 */
-let raining = false;
-function rainStep(dt, timeScale){
-  if (!raining || timeScale === 0) return;
-  if (Math.random() < dt * 26){
-    const x = (Math.random()-.5) * 1.6, z = (Math.random()-.5) * 1.6;
-    const from = new THREE.Vector3(x, 2.6, z);
-    raycaster.set(from, new THREE.Vector3(0, -1, 0));
+function rainStep(dt){
+  if (!state.raining) return;
+  if (Math.random() < dt * 28){
+    const x = (Math.random()-.5)*1.6, z = (Math.random()-.5)*1.6;
+    raycaster.set(new THREE.Vector3(x, 2.6, z), new THREE.Vector3(0,-1,0));
     const hit = raycaster.intersectObjects(stockMeshes, false)[0];
-    if (hit){
-      paintWet(hit.uv, hit.object, false);
-      for (let i = 0; i < 3; i++) spawnDrop(hit.point, .3, .8);
-    } else {
-      for (let i = 0; i < 2; i++) spawnDrop(new THREE.Vector3(x, .02, z), .25, .5);
-    }
+    if (hit){ hitPoint.copy(hit.point); paintWet(hit.uv, hit.object); for(let i=0;i<3;i++) spawnDrop(hit.point,.3,.8); }
+    else for(let i=0;i<2;i++) spawnDrop(new THREE.Vector3(x,.02,z),.25,.5);
   }
 }
 
-/* ============ 腿部动作系统 ============ */
-/* 关节：hip(legRoot) rotX/rotZ + 位移，knee rotX，ankle rotX；全部平滑过渡 */
+/* ============ 腿部动作 ============ */
 const POSES = {
   stand:  { rx:0,    rz:0,    y:1.06, knee:0,   ankle:0   },
   forward:{ rx:-1.05, rz:0,   y:.96,  knee:.12, ankle:.35 },
@@ -544,140 +726,270 @@ const POSES = {
   cross:  { rx:-.35, rz:-.5,  y:.98,  knee:.5,  ankle:.35 },
   tiptoe: { rx:0,    rz:0,    y:1.2,  knee:.1,  ankle:-1.0},
 };
-const cur  = { ...POSES.stand };
-const targ = { ...POSES.stand };
-let swaying = false;
-
-function setPose(name){
-  Object.assign(targ, POSES[name]);
-  document.querySelectorAll('#poseDrawer [data-pose]').forEach(b =>
-    b.classList.toggle('on', b.dataset.pose === name));
-  toast({ stand:'站立', forward:'前伸', bend:'屈膝', side:'侧抬', cross:'交叉', tiptoe:'踮脚' }[name]);
+const cur = { ...POSES.stand }, targ = { ...POSES.stand };
+function setPose(name, silent = false){
+  if (!POSES[name]) return;
+  Object.assign(targ, POSES[name]); state.pose = name;
+  document.querySelectorAll('#drawerPose [data-pose]').forEach(b => b.classList.toggle('on', b.dataset.pose === name));
+  if (!silent) toast({stand:'站立',forward:'前伸',bend:'屈膝',side:'侧抬',cross:'交叉',tiptoe:'踮脚'}[name]);
 }
-
-function stepPose(dt, timeScale){
-  const sway = swaying ? Math.sin(clock.elapsedTime * 1.6) : 0;
-  const sway2 = swaying ? Math.sin(clock.elapsedTime * 1.1 + 1.2) : 0;
+function stepPose(dt){
+  const sw = state.swaying ? Math.sin(clock.elapsedTime*1.6) : 0;
+  const sw2 = state.swaying ? Math.sin(clock.elapsedTime*1.1 + 1.2) : 0;
   const t = { ...targ };
-  t.rx += sway * .12; t.rz += sway2 * .06; t.knee += Math.max(0, sway) * .1;
-  for (const key of Object.keys(cur)) cur[key] += (t[key] - cur[key]) * Math.min(1, dt * 5.2);
-  legRoot.rotation.x = cur.rx;
-  legRoot.rotation.z = cur.rz;
-  legRoot.position.y = cur.y;
-  knee.rotation.x = cur.knee;
-  ankle.rotation.x = cur.ankle;
+  t.rx += sw*.12; t.rz += sw2*.06; t.knee += Math.max(0, sw)*.1;
+  for (const k of Object.keys(cur)) cur[k] += (t[k] - cur[k]) * Math.min(1, dt*5.2);
+  legRoot.rotation.x = cur.rx; legRoot.rotation.z = cur.rz; legRoot.position.y = cur.y;
+  knee.rotation.x = cur.knee; ankle.rotation.x = cur.ankle;
 }
 
-/* ============ 工具栏 ============ */
+/* ============ 衣橱 ============ */
+function applyMaterial(){
+  const m = MATS[state.mat];
+  stockMat.color.setHex(COLORS[state.color].hex);
+  stockMat.roughness = m.rough;
+  stockMat.clearcoat = m.clear;
+  stockMat.sheen = m.sheen;
+  wetU.uWetGloss.value = m.wetGloss;
+  bandMat.color.setHex(COLORS[state.color].hex).offsetHSL(0, .05, .14);
+  compose();
+}
+function applyLength(){
+  /* 连裤：大腿+小腿+脚；长筒：大腿+小腿；中筒：小腿 */
+  thighS.visible = state.len !== 'knee';
+  hipCapS.visible = state.len !== 'knee';
+  calfS.visible = state.len !== 'full' ? true : true;
+  kneeCapS.visible = state.len === 'full';
+  ankleCapS.visible = footS.visible = state.len === 'full';
+  bandGroup.position.y = state.len === 'knee' ? -.54 : -.055;
+  bandGroup.scale.setScalar(state.len === 'knee' ? .82 : 1);
+}
+function applyBand(){
+  bandMesh.geometry.dispose();
+  const tube = state.band === 'wide' ? .024 : .010;
+  bandMesh.geometry = new THREE.TorusGeometry(.124, tube, 10, 48);
+  laceBeads.visible = state.band === 'lace';
+}
+
+/* 颜色按钮 */
+const swWrap = document.getElementById('swColors');
+COLORS.forEach((c, i) => {
+  const b = document.createElement('button');
+  b.className = 'swatch'; b.title = c.name;
+  b.style.background = '#' + c.hex.toString(16).padStart(6,'0');
+  b.addEventListener('click', () => { state.color = i; applyMaterial(); refreshWardrobeUI(); });
+  swWrap.appendChild(b);
+});
+function refreshWardrobeUI(){
+  [...swWrap.children].forEach((b,i) => b.classList.toggle('on', i === state.color));
+  document.querySelectorAll('#drawerWardrobe [data-mat]').forEach(b => b.classList.toggle('on', b.dataset.mat === state.mat));
+  document.querySelectorAll('#drawerWardrobe [data-pat]').forEach(b => b.classList.toggle('on', b.dataset.pat === state.pat));
+  document.querySelectorAll('#drawerWardrobe [data-len]').forEach(b => b.classList.toggle('on', b.dataset.len === state.len));
+  document.querySelectorAll('#drawerWardrobe [data-band]').forEach(b => b.classList.toggle('on', b.dataset.band === state.band));
+}
+document.querySelectorAll('#drawerWardrobe [data-mat]').forEach(b => b.addEventListener('click', () => { state.mat = b.dataset.mat; applyMaterial(); refreshWardrobeUI(); toast(MATS[state.mat].label); }));
+document.querySelectorAll('#drawerWardrobe [data-pat]').forEach(b => b.addEventListener('click', () => { state.pat = b.dataset.pat; drawPattern(); refreshWardrobeUI(); }));
+document.querySelectorAll('#drawerWardrobe [data-len]').forEach(b => b.addEventListener('click', () => { state.len = b.dataset.len; applyLength(); refreshWardrobeUI(); }));
+document.querySelectorAll('#drawerWardrobe [data-band]').forEach(b => b.addEventListener('click', () => { state.band = b.dataset.band; applyBand(); refreshWardrobeUI(); }));
+
+/* ============ 场景 ============ */
+const SCENES = {
+  night:  { name:'星夜展台', bg:'#05060b', a1:'#7c9cff', a2:'#b47cff', a3:'#4fe3d0', ring:0x4fe3d0, ring2:0x7c9cff, r1:0x7c9cff, r2:0xb47cff, r3:0x4fe3d0, key:0xdde4ff, hemi:0x2a3560, drop:0xbfd8ff, disc:0x10131f },
+  aurora: { name:'极光雪原', bg:'#061217', a1:'#4fe3d0', a2:'#7c9cff', a3:'#a8f0e0', ring:0x4fe3d0, ring2:0xa8f0e0, r1:0x4fe3d0, r2:0x7c9cff, r3:0xa8f0e0, key:0xe6fff8, hemi:0x1b4048, drop:0xd0fff6, disc:0x0e1c22 },
+  neon:   { name:'霓虹雨巷', bg:'#0e0614', a1:'#ff5fa2', a2:'#b47cff', a3:'#4fe3d0', ring:0xff5fa2, ring2:0x4fe3d0, r1:0xff5fa2, r2:0xb47cff, r3:0x4fe3d0, key:0xffd9f2, hemi:0x3a1840, drop:0xffc2e6, disc:0x190e24 },
+  dawn:   { name:'晨曦温室', bg:'#140c0f', a1:'#ffcf6b', a2:'#ff9ab8', a3:'#7c9cff', ring:0xffcf6b, ring2:0xff9ab8, r1:0xffcf6b, r2:0xff9ab8, r3:0x7c9cff, key:0xfff0d8, hemi:0x4a2c26, drop:0xffe6b8, disc:0x1f1416 },
+};
+function applyScene(name, silent = false){
+  const s = SCENES[name]; if (!s) return;
+  state.scene = name;
+  document.documentElement.style.setProperty('--bg', s.bg);
+  document.documentElement.style.setProperty('--a1', s.a1);
+  document.documentElement.style.setProperty('--a2', s.a2);
+  document.documentElement.style.setProperty('--a3', s.a3);
+  ringMat.color.setHex(s.ring); ringMat.emissive.setHex(s.ring);
+  ring2Mat.color.setHex(s.ring2); ring2Mat.emissive.setHex(s.ring2);
+  rim1.color.setHex(s.r1); rim2.color.setHex(s.r2); rim3.color.setHex(s.r3);
+  key.color.setHex(s.key); hemi.color.setHex(s.hemi);
+  discMat.color.setHex(s.disc);
+  dropColor = s.drop;
+  document.querySelectorAll('#drawerScene [data-scene]').forEach(b => b.classList.toggle('on', b.dataset.scene === name));
+  if (!silent) toast(s.name);
+}
+
+/* ============ 抽屉 & 工具 ============ */
 function toast(msg){
   const el = document.getElementById('toast');
   el.textContent = msg; el.classList.add('show');
   clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 1600);
 }
-document.querySelectorAll('#toolbar [data-tool]').forEach(b => b.addEventListener('click', () => {
-  tool = b.dataset.tool;
-  if (tool === 'rain'){ raining = !raining; b.classList.toggle('on', raining); toast(raining ? '细雨：开着' : '细雨：停了'); }
-  else {
-    raining = false;
-    document.querySelector('[data-tool="rain"]').classList.remove('on');
-    document.querySelectorAll('#toolbar [data-tool]').forEach(x => { if (x.dataset.tool !== 'rain') x.classList.toggle('on', x === b); });
-    toast(tool === 'water' ? '清水：点身上浇' : '擦干：点身上抹');
-  }
+const DRAWERS = ['drawerPose','drawerScene','drawerWardrobe','drawerFav','drawerAspect'];
+function openDrawer(id){
+  const was = document.getElementById(id).classList.contains('show');
+  DRAWERS.forEach(d => document.getElementById(d).classList.remove('show'));
+  if (!was) document.getElementById(id).classList.add('show');
+}
+document.querySelectorAll('#tools [data-tool]').forEach(b => b.addEventListener('click', () => {
+  state.tool = b.dataset.tool;
+  document.querySelectorAll('#tools [data-tool]').forEach(x => x.classList.toggle('on', x === b));
+  toast({water:'清水：点身上浇',dryer:'吹风机：吹干',oil:'亮油：抹出高光',foam:'泡沫：抹上再冲',hand:'手：轻轻扯破',tear:'撕破：扯开一个大口子'}[state.tool]);
 }));
+document.getElementById('btnRain').addEventListener('click', (e) => { state.raining = !state.raining; e.currentTarget.classList.toggle('on', state.raining); toast(state.raining ? '细雨：开着' : '细雨：停了'); });
 document.getElementById('btnSplash').addEventListener('click', () => {
-  for (let i = 0; i < 40; i++) spawnDrop(new THREE.Vector3(0, 1.05, 0), 1.4, 2.2);
-  /* 顺手把正面中部浇湿 */
-  for (let i = 0; i < 10; i++){
-    const uv = { x: .5 + (Math.random()-.5)*.5, y: .3 + Math.random()*.4 };
-    paintWet(uv, calfS, false);
-    paintWet(uv, thighS, false);
+  for (let i = 0; i < 45; i++) spawnDrop(new THREE.Vector3(0, 1.05, 0), 1.4, 2.2);
+  for (let i = 0; i < 14; i++){
+    const uv = { x: .5 + (Math.random()-.5)*.6, y: Math.random() };
+    hitPoint.set(0, .75, .08);
+    paintWet(uv, calfS, false, 1.4);
+    paintWet(uv, thighS, false, 1.4);
   }
   toast('哗 ——');
 });
 const btnSlow = document.getElementById('btnSlow');
-btnSlow.addEventListener('click', () => { slowmo = !slowmo; btnSlow.classList.toggle('on', slowmo); toast(slowmo ? '慢动作' : '正常速度'); });
-let slowmo = false;
+btnSlow.addEventListener('click', () => { state.slowmo = !state.slowmo; btnSlow.classList.toggle('on', state.slowmo); toast(state.slowmo ? '慢动作' : '正常速度'); });
 const btnSway = document.getElementById('btnSway');
-btnSway.addEventListener('click', () => { swaying = !swaying; btnSway.classList.toggle('on', swaying); toast(swaying ? '摆动：开' : '摆动：关'); });
-const btnPose = document.getElementById('btnPose');
-const drawer = document.getElementById('poseDrawer');
-btnPose.addEventListener('click', () => { drawer.classList.toggle('show'); btnPose.classList.toggle('on', drawer.classList.contains('show')); });
-document.querySelectorAll('#poseDrawer [data-pose]').forEach(b => b.addEventListener('click', () => setPose(b.dataset.pose)));
+btnSway.addEventListener('click', () => { state.swaying = !state.swaying; btnSway.classList.toggle('on', state.swaying); toast(state.swaying ? '摆动：开' : '摆动：关'); });
+document.getElementById('btnPose').addEventListener('click', () => openDrawer('drawerPose'));
+document.getElementById('btnWardrobe').addEventListener('click', () => openDrawer('drawerWardrobe'));
+document.getElementById('btnScene').addEventListener('click', () => openDrawer('drawerScene'));
+document.getElementById('btnFav').addEventListener('click', () => openDrawer('drawerFav'));
+document.querySelectorAll('#drawerPose [data-pose]').forEach(b => b.addEventListener('click', () => setPose(b.dataset.pose)));
+document.querySelectorAll('#drawerScene [data-scene]').forEach(b => b.addEventListener('click', () => applyScene(b.dataset.scene)));
 document.getElementById('btnReset').addEventListener('click', () => {
-  wctx.fillStyle = '#ffffff'; wctx.fillRect(0, 0, WET_C, WET_C); wetTex.needsUpdate = true;
-  wetSpots.length = 0;
-  setPose('stand');
-  toast('擦干净了，重新开始');
+  [[cvWet,texWet],[cvGloss,texGloss],[cvFoam,texFoam],[cvTear,texTear]].forEach(([cv,tex]) => {
+    cv.x.globalCompositeOperation = 'source-over'; cv.x.fillStyle = '#fff'; cv.x.fillRect(0,0,TEX,TEX); tex.needsUpdate = true;
+  });
+  wetSpots.length = 0; compose(); setPose('stand'); toast('擦干净了，重新开始');
 });
 
 /* 视角 */
 const lerpV = new THREE.Vector3();
-function goView(name){
-  lerpV.set(...VIEWS[name]);
-  animCam = { from:camera.position.clone(), to:lerpV.clone(), t:0 };
-}
 let animCam = null;
+function goView(name){ animCam = { from:camera.position.clone(), to:lerpV.set(...VIEWS[name]).clone(), t:0 }; }
 document.querySelectorAll('#viewbar [data-view]').forEach(b => b.addEventListener('click', () => goView(b.dataset.view)));
 document.getElementById('zoomIn').addEventListener('click', () => dolly(.82));
 document.getElementById('zoomOut').addEventListener('click', () => dolly(1.22));
-document.getElementById('zoomReset').addEventListener('click', () => { animCam = { from:camera.position.clone(), to:HOME.clone(), t:0 }; controls.target.set(0, .98, 0); });
+document.getElementById('zoomReset').addEventListener('click', () => { animCam = { from:camera.position.clone(), to:HOME.clone(), t:0 }; controls.target.set(0,.98,0); });
 function dolly(f){
   const dir = camera.position.clone().sub(controls.target);
-  const d = THREE.MathUtils.clamp(dir.length() * f, controls.minDistance, controls.maxDistance);
+  const d = THREE.MathUtils.clamp(dir.length()*f, controls.minDistance, controls.maxDistance);
   camera.position.copy(controls.target).add(dir.setLength(d));
 }
 
-/* 拍照：9:16 裁切保存 */
-document.getElementById('btnPhoto').addEventListener('click', () => {
-  const src = renderer.domElement;
-  const W = src.width, H = src.height;
-  const th = W * 16 / 9;
-  const cropH = Math.min(H, th), cropW = cropH * 9 / 16;
-  const c = document.createElement('canvas');
-  c.width = cropW; c.height = cropH;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#05060b'; ctx.fillRect(0, 0, cropW, cropH);
-  ctx.drawImage(src, (W - cropW)/2, (H - cropH)/2, cropW, cropH, 0, 0, cropW, cropH);
-  const a = document.createElement('a');
-  a.download = `yuyu-${Date.now()}.png`;
-  a.href = c.toDataURL('image/png');
-  a.click();
-  toast('照片已保存（长按/右键也可另存）');
+/* ============ 收藏 / 分享 ============ */
+const FAV_KEY = 'yuyu-favs-v2';
+function getFavs(){ try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch { return []; } }
+function snapshot(){ return { pose:state.pose, color:state.color, mat:state.mat, pat:state.pat, len:state.len, band:state.band, scene:state.scene }; }
+function restore(s){
+  setPose(s.pose, true); state.color = s.color; state.mat = s.mat; state.pat = s.pat; state.len = s.len; state.band = s.band;
+  applyMaterial(); applyLength(); applyBand(); drawPattern(); applyScene(s.scene, true); refreshWardrobeUI();
+}
+function renderFavs(){
+  const list = document.getElementById('favList'), favs = getFavs();
+  list.innerHTML = '';
+  if (!favs.length){ list.innerHTML = '<span style="font-size:12px;color:var(--text-mute)">还没有收藏，点上面按钮存一套</span>'; return; }
+  favs.forEach((f, i) => {
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;align-items:center;';
+    const b = document.createElement('button'); b.className = 'btn';
+    b.textContent = `${f.name} · ${SCENES[f.s.scene]?.name || ''}`;
+    b.addEventListener('click', () => { restore(f.s); toast('已换上「' + f.name + '」'); });
+    const del = document.createElement('button'); del.className = 'btn'; del.textContent = '×';
+    del.addEventListener('click', () => { const a = getFavs(); a.splice(i,1); localStorage.setItem(FAV_KEY, JSON.stringify(a)); renderFavs(); });
+    row.append(b, del); list.appendChild(row);
+  });
+}
+document.getElementById('btnSaveFav').addEventListener('click', () => {
+  const favs = getFavs();
+  if (favs.length >= 12){ toast('最多存 12 套，先删一套吧'); return; }
+  favs.unshift({ name:`第 ${favs.length+1} 套`, s:snapshot() });
+  localStorage.setItem(FAV_KEY, JSON.stringify(favs)); renderFavs(); toast('收藏好了');
 });
+document.getElementById('btnCopyLink').addEventListener('click', async () => {
+  const u = new URL(location.href);
+  const s = snapshot();
+  Object.entries(s).forEach(([k,v]) => u.searchParams.set(k, v));
+  u.searchParams.delete('demo'); u.searchParams.delete('nointro');
+  try { await navigator.clipboard.writeText(u.href); toast('链接已复制，发给朋友就能看到这一双'); }
+  catch { prompt('复制这个链接：', u.href); }
+});
+renderFavs();
 
-/* 键盘 */
-const TOOL_KEYS = ['water','rain','dry'];
+/* ============ 拍照 ============ */
+const ASPECTS = { full:null, '916':9/16, '34':3/4, '11':1 };
+let photoURL = '';
+function makePhoto(){
+  const src = renderer.domElement, W = src.width, H = src.height;
+  let cw = W, ch = H, ratio = ASPECTS[state.aspect];
+  if (ratio){ ch = Math.min(H, W/ratio); cw = ch*ratio; }
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#05060b';
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.drawImage(src, (W-cw)/2, (H-ch)/2, cw, ch, 0, 0, cw, ch);
+  photoURL = c.toDataURL('image/png');
+  document.getElementById('photoImg').src = photoURL;
+  document.getElementById('photoModal').classList.add('show');
+}
+document.getElementById('btnPhoto').addEventListener('click', makePhoto);
+document.getElementById('btnClosePhoto').addEventListener('click', () => document.getElementById('photoModal').classList.remove('show'));
+document.getElementById('photoModal').addEventListener('click', e => { if (e.target.id === 'photoModal') e.currentTarget.classList.remove('show'); });
+document.getElementById('btnSavePhoto').addEventListener('click', () => {
+  const a = document.createElement('a'); a.download = `yuyu-${Date.now()}.png`; a.href = photoURL; a.click(); toast('已保存');
+});
+document.getElementById('btnAspect').addEventListener('click', () => openDrawer('drawerAspect'));
+document.getElementById('btnReRecord').addEventListener('click', makePhoto);
+document.querySelectorAll('#drawerAspect [data-aspect]').forEach(b => b.addEventListener('click', () => {
+  state.aspect = b.dataset.aspect;
+  document.querySelectorAll('#drawerAspect [data-aspect]').forEach(x => x.classList.toggle('on', x === b));
+  makePhoto();
+}));
+
+/* ============ 键盘 ============ */
+const TOOL_KEYS = ['water','dryer','oil','foam','hand','tear'];
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const poses = Object.keys(POSES);
-  if (e.key === 'q' || e.key === 'Q') document.querySelector(`[data-tool="${TOOL_KEYS[(TOOL_KEYS.indexOf(tool)+1) % TOOL_KEYS.length]}"]`).click();
+  if (e.key === 'q' || e.key === 'Q') document.querySelector(`[data-tool="${TOOL_KEYS[(TOOL_KEYS.indexOf(state.tool)+1)%TOOL_KEYS.length]}"]`).click();
   else if (e.code === 'Space'){ e.preventDefault(); document.getElementById('btnSplash').click(); }
-  else if (e.key === 'r' || e.key === 'R') document.querySelector('[data-tool="rain"]').click();
+  else if (e.key === 'r' || e.key === 'R') document.getElementById('btnRain').click();
   else if (e.key === 's' || e.key === 'S') btnSlow.click();
   else if (/^[1-6]$/.test(e.key)) setPose(poses[+e.key - 1]);
-  else if (e.key === 'ArrowLeft') controls.target && orbitKeys(-1, 0);
-  else if (e.key === 'ArrowRight') orbitKeys(1, 0);
-  else if (e.key === 'ArrowUp') orbitKeys(0, -1);
-  else if (e.key === 'ArrowDown') orbitKeys(0, 1);
+  else if (e.key === 'ArrowLeft') orbitKeys(-1,0);
+  else if (e.key === 'ArrowRight') orbitKeys(1,0);
+  else if (e.key === 'ArrowUp') orbitKeys(0,-1);
+  else if (e.key === 'ArrowDown') orbitKeys(0,1);
 });
 function orbitKeys(ax, ay){
-  const off = camera.position.clone().sub(controls.target);
-  const sph = new THREE.Spherical().setFromVector3(off);
-  sph.theta += ax * .12; sph.phi = THREE.MathUtils.clamp(sph.phi + ay * .12, .2, Math.PI * .82);
+  const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+  sph.theta += ax*.12; sph.phi = THREE.MathUtils.clamp(sph.phi + ay*.12, .2, Math.PI*.82);
   camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph));
 }
 
-/* 指引 / 提示 */
+/* 指引 */
 const intro = document.getElementById('intro');
 document.getElementById('btnGuide').addEventListener('click', () => intro.classList.add('show'));
 document.getElementById('btnStart').addEventListener('click', () => intro.classList.remove('show'));
-intro.addEventListener('click', (e) => { if (e.target === intro) intro.classList.remove('show'); });
+intro.addEventListener('click', e => { if (e.target === intro) intro.classList.remove('show'); });
 let hinted = false;
 function showHintOnce(){
   if (hinted) return; hinted = true;
   const h = document.getElementById('hint');
-  h.textContent = '湿了会变深发亮，水珠往下淌 · 试试「动作」换个姿势';
-  setTimeout(() => { h.style.opacity = '0'; }, 5000);
+  h.textContent = '试试「衣橱」换料子 · 「动作」摆姿势 · 「手」能扯破';
+  setTimeout(() => { h.style.opacity = '0'; }, 6000);
+}
+
+/* ============ 启动：URL 参数还原 ============ */
+drawPattern(); applyMaterial(); applyLength(); applyBand(); applyScene('night', true); refreshWardrobeUI();
+const qs = new URLSearchParams(location.search);
+if (qs.has('color') || qs.has('mat') || qs.has('pose') || qs.has('scene')){
+  restore({
+    pose: qs.get('pose') || 'stand',
+    color: Math.min(COLORS.length-1, Math.max(0, +(qs.get('color') || 0))),
+    mat: MATS[qs.get('mat')] ? qs.get('mat') : 'sheer',
+    pat: ['plain','diamond','stripe','star','fishnet'].includes(qs.get('pat')) ? qs.get('pat') : 'plain',
+    len: ['full','thigh','knee'].includes(qs.get('len')) ? qs.get('len') : 'full',
+    band: ['thin','wide','lace'].includes(qs.get('band')) ? qs.get('band') : 'thin',
+    scene: SCENES[qs.get('scene')] ? qs.get('scene') : 'night',
+  });
 }
 
 /* ============ 主循环 ============ */
@@ -685,30 +997,27 @@ const clock = new THREE.Clock();
 function tick(){
   requestAnimationFrame(tick);
   const raw = Math.min(clock.getDelta(), .05);
-  const dt = raw * (slowmo ? .25 : 1);
-  stepPose(raw, slowmo ? .25 : 1);
-  rainStep(dt, 1);
-  /* 水珠物理 */
+  const dt = raw * (state.slowmo ? .25 : 1);
+  stepPose(raw);
+  rainStep(dt);
   for (let i = 0; i < MAXP; i++){
     const d = drops[i];
     if (!d || d.life <= 0){ pPos[i*3+1] = -999; continue; }
-    d.life -= dt;
-    d.vy -= 3.4 * dt;
-    d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+    d.life -= dt; d.vy -= 3.4*dt;
+    d.x += d.vx*dt; d.y += d.vy*dt; d.z += d.vz*dt;
     if (d.y < .01){ d.y = .01; d.vy *= -.25; d.vx *= .7; d.vz *= .7; }
     pPos[i*3] = d.x; pPos[i*3+1] = d.y; pPos[i*3+2] = d.z;
   }
   pGeo.attributes.position.needsUpdate = true;
-  /* 挂水滴落：从最近泼过的点随机渗一颗 */
-  if (wetSpots.length && Math.random() < raw * 5){
-    const s = wetSpots[(Math.random() * wetSpots.length) | 0];
-    spawnDrop(new THREE.Vector3(s.x, s.y - .02, s.z), .12, .1);
+  pGeo.attributes.color.needsUpdate = true;
+  if (wetSpots.length && Math.random() < raw*5){
+    const s = wetSpots[(Math.random()*wetSpots.length)|0];
+    spawnDrop(new THREE.Vector3(s.x, s.y-.02, s.z), .12, .1);
   }
-  if (wetSpots.length > 60) wetSpots.splice(0, wetSpots.length - 60);
-  /* 相机动画 */
+  if (wetSpots.length > 60) wetSpots.splice(0, wetSpots.length-60);
   if (animCam){
-    animCam.t += raw * 2.2;
-    const e = 1 - Math.pow(1 - Math.min(animCam.t, 1), 3);
+    animCam.t += raw*2.2;
+    const e = 1 - Math.pow(1 - Math.min(animCam.t,1), 3);
     camera.position.lerpVectors(animCam.from, animCam.to, e);
     if (animCam.t >= 1) animCam = null;
   }
@@ -718,26 +1027,23 @@ function tick(){
 tick();
 
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
 
-/* 就绪 */
 setTimeout(() => {
   document.getElementById('loading').classList.add('hide');
   if (!location.search.includes('nointro')) intro.classList.add('show');
 }, 350);
 
-/* 调试：?demo=1 自动泼湿，验证湿度着色 */
 if (location.search.includes('demo')){
   setTimeout(() => {
-    for (let i = 0; i < 30; i++){
-      const uv = { x: .2 + Math.random() * .6, y: Math.random() };
-      paintWet(uv, thighS, false);
-      paintWet(uv, calfS, false);
+    for (let i = 0; i < 24; i++){
+      const uv = { x: .2 + Math.random()*.6, y: Math.random() };
+      hitPoint.set(0, .75, .08);
+      paintWet(uv, thighS); paintWet(uv, calfS);
     }
-    for (let i = 0; i < 30; i++) spawnDrop(new THREE.Vector3((Math.random()-.5)*.3, .6 + Math.random()*.6, .1), .3, .6);
+    for (let i = 0; i < 30; i++) spawnDrop(new THREE.Vector3((Math.random()-.5)*.3, .6+Math.random()*.6, .1), .3, .6);
   }, 800);
 }
 </script>
