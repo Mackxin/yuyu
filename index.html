@@ -69,6 +69,7 @@ html[data-theme="light"] #intro .card{
   background:linear-gradient(160deg, rgba(124,156,255,.14), rgba(180,124,255,.10) 55%, rgba(79,227,208,.08)), #f2f5fd;
 }
 *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html.no-anim, html.no-anim *{ transition:none !important; animation:none !important; }
 html,body{ height:100%; }
 body{
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
@@ -420,10 +421,12 @@ function yuyuToast(msg){
 function yuyuStart2D(){
   if (window.__yuyuFallback || window.__yuyuReady) return;
   window.__yuyuFallback = true;
+  document.documentElement.classList.add('no-anim');
   document.getElementById('loading').classList.add('hide');
   const qt = new URLSearchParams(location.search).get('theme') || localStorage.getItem('yuyu-theme');
   if (qt === 'light'){
     document.documentElement.setAttribute('data-theme', 'light');
+    document.documentElement.style.removeProperty('--bg');
     document.getElementById('btnTheme').textContent = '🌙';
   }
   yuyuToast('当前环境未开启 WebGL，已自动切换 2D 模式');
@@ -459,60 +462,81 @@ function yuyuStart2D(){
     return { cx, hipY, kx, ky, fx, fy, L };
   }
   function legPath(G){
-    /* 解剖轮廓：髋→股四头肌→膝收窄→腓肠肌隆起→细脚踝 */
-    const r1 = G.L*.23, rKnee = G.L*.115, rCalf = G.L*.16, rAnkle = G.L*.058;
-    const tx = (G.cx + G.kx)/2, ty = (G.hipY + G.ky)/2;
+    /* 连续轮廓：髋→大腿→膝→后凸小腿肚→脚踝→脚跟/足弓/脚尖→脚背→前侧回到髋 */
+    const r1 = G.L*.24, rKnee = G.L*.112, rCalf = G.L*.155, rAnkle = G.L*.052;
+    const footLen = G.L*.19, footH = G.L*.058;
+    const ty = (G.hipY + G.ky)/2;
     const cx1 = G.kx + (G.fx - G.kx)*.36, cy1 = G.ky + (G.fy - G.ky)*.36;
     g.beginPath();
     g.moveTo(G.cx - r1, G.hipY);
-    g.bezierCurveTo(G.cx - r1*1.05, ty, G.kx - rKnee*1.2, G.ky - G.L*.12, G.kx - rKnee, G.ky);
-    g.bezierCurveTo(cx1 - rCalf*1.12, cy1 - G.L*.02, G.fx - rAnkle*1.3, G.fy - G.L*.14, G.fx - rAnkle, G.fy);
-    g.lineTo(G.fx + rAnkle, G.fy);
-    g.bezierCurveTo(G.fx + rAnkle*1.3, G.fy - G.L*.14, cx1 + rCalf*1.12, cy1 - G.L*.02, G.kx + rKnee, G.ky);
-    g.bezierCurveTo(G.kx + rKnee*1.2, G.ky - G.L*.12, G.cx + r1*1.05, ty, G.cx + r1, G.hipY);
+    g.bezierCurveTo(G.cx - r1*1.08, ty, G.kx - rKnee*1.18, G.ky - G.L*.11, G.kx - rKnee, G.ky);
+    g.bezierCurveTo(cx1 - rCalf*1.35, cy1 - G.L*.01, G.fx - rAnkle*1.4, G.fy - G.L*.13, G.fx - rAnkle, G.fy);
+    g.lineTo(G.fx - rAnkle*1.1, G.fy + footH*.85);
+    g.quadraticCurveTo(G.fx + footLen*.45, G.fy + footH*1.25, G.fx + footLen, G.fy + footH*.75);
+    g.quadraticCurveTo(G.fx + footLen*1.06, G.fy + footH*.2, G.fx + footLen*.7, G.fy + footH*.05);
+    g.quadraticCurveTo(G.fx + rAnkle*1.5, G.fy - footH*.42, G.fx + rAnkle, G.fy);
+    g.bezierCurveTo(G.fx + rAnkle*1.3, G.fy - G.L*.14, cx1 + rCalf*1.02, cy1 - G.L*.02, G.kx + rKnee, G.ky);
+    g.bezierCurveTo(G.kx + rKnee*1.2, G.ky - G.L*.11, G.cx + r1*1.05, ty, G.cx + r1, G.hipY);
     g.closePath();
   }
   function skinGrad(G){
-    const sg = g.createLinearGradient(G.cx - G.L*.2, 0, G.cx + G.L*.2, 0);
+    const sg = g.createLinearGradient(G.cx - G.L*.24, 0, G.cx + G.L*.24, 0);
     sg.addColorStop(0,   '#d8a487');
-    sg.addColorStop(.26, '#fbdac0');
-    sg.addColorStop(.58, '#f7cfb2');
+    sg.addColorStop(.28, '#fbdac0');
+    sg.addColorStop(.60, '#f7cfb2');
     sg.addColorStop(1,   '#d09a7e');
     return sg;
+  }
+  function wetGrad(w, a1, a2){
+    const rg = g.createRadialGradient(w.x, w.y - w.r*.15, 0, w.x, w.y, w.r*1.55);
+    rg.addColorStop(0,   `rgba(46,32,42,${a1})`);
+    rg.addColorStop(.55, `rgba(46,32,42,${a2})`);
+    rg.addColorStop(1,   'rgba(46,32,42,0)');
+    return rg;
   }
   function draw(){
     g.clearRect(0,0,c.width,c.height);
     const G = legGeom();
-    /* 展台 */
-    g.fillStyle = 'rgba(16,19,31,.9)';
-    g.beginPath(); g.ellipse(G.cx, G.fy + G.L*.14, G.L*.68, G.L*.11, 0, 0, Math.PI*2); g.fill();
-    g.strokeStyle = '#4fe3d0'; g.lineWidth = 2; g.stroke();
+    const light = document.documentElement.getAttribute('data-theme') === 'light';
+    /* 直接同步夜空背景，消除与 3D 模块 CSS 变量的竞态 */
+    const sky = document.getElementById('sky');
+    const syncKey = (light ? 'l' : 'd') + (light ? '' : st.scene);
+    if (sky && sky.dataset.sync !== syncKey){
+      sky.style.background = light
+        ? 'radial-gradient(120% 90% at 70% -10%, #f4f7ff 0%, transparent 60%), radial-gradient(100% 80% at 15% 110%, #dde5f5 0%, transparent 55%), #e8ecf7'
+        : 'radial-gradient(120% 90% at 70% -10%, #101426 0%, transparent 60%), radial-gradient(100% 80% at 15% 110%, #0b1020 0%, transparent 55%), ' + (SCENES[st.scene] || '#05060b');
+      sky.dataset.sync = syncKey;
+      document.documentElement.style.removeProperty('--bg');
+    }
+    /* 展台：贴合脚底的玻璃盘 */
+    g.fillStyle = light ? 'rgba(208,220,240,.52)' : 'rgba(16,19,31,.82)';
+    g.beginPath(); g.ellipse(G.cx + G.L*.03, G.fy + G.L*.085, G.L*.52, G.L*.085, 0, 0, Math.PI*2); g.fill();
+    g.strokeStyle = light ? 'rgba(79,227,208,.65)' : 'rgba(79,227,208,.85)'; g.lineWidth = 1.6; g.stroke();
     /* 肉色皮肤底：暖调体积渐变 + 血色晕染 */
     g.fillStyle = skinGrad(G); legPath(G); g.fill();
     [[G.cx, G.hipY + G.L*.22, G.L*.24], [G.kx, G.ky, G.L*.13]].forEach(([px,py,r]) => {
       const rg = g.createRadialGradient(px,py,0,px,py,r);
-      rg.addColorStop(0,'rgba(226,128,108,.24)'); rg.addColorStop(1,'rgba(226,128,108,0)');
+      rg.addColorStop(0,'rgba(226,128,108,.22)'); rg.addColorStop(1,'rgba(226,128,108,0)');
       g.fillStyle = rg; g.beginPath(); g.arc(px,py,r,0,Math.PI*2); g.fill();
     });
-    /* 半透明丝袜：肉色从织物下透出来 */
+    /* 半透明丝袜 + 柔和湿膜 */
     g.save(); legPath(G); g.clip();
     g.globalAlpha = ALPHA[st.color];
     g.fillStyle = COLORS[st.color]; g.fillRect(0,0,c.width,c.height);
     g.globalAlpha = 1;
-    /* 侧边高光 */
-    const grad = g.createLinearGradient(G.cx - G.L*.2, 0, G.cx + G.L*.2, 0);
-    grad.addColorStop(0,'rgba(255,240,225,.20)'); grad.addColorStop(.4,'rgba(255,255,255,0)');
-    grad.addColorStop(1,'rgba(124,156,255,.22)');
+    /* 织物侧光 */
+    const grad = g.createLinearGradient(G.cx - G.L*.24, 0, G.cx + G.L*.24, 0);
+    grad.addColorStop(0,'rgba(255,240,225,.24)'); grad.addColorStop(.35,'rgba(255,255,255,0)');
+    grad.addColorStop(1,'rgba(124,156,255,.16)');
     g.fillStyle = grad; g.fillRect(0,0,c.width,c.height);
-    /* 湿痕 */
+    /* 湿痕：低浓度连片水膜 + 下缘反光，不再是一颗颗黑圆斑 */
     st.wet.forEach(w => {
-      const rg = g.createRadialGradient(w.x,w.y,0,w.x,w.y,w.r);
-      rg.addColorStop(0,'rgba(18,14,28,.68)'); rg.addColorStop(1,'rgba(18,14,28,0)');
-      g.fillStyle = rg; g.beginPath(); g.arc(w.x,w.y,w.r,0,Math.PI*2); g.fill();
+      g.fillStyle = wetGrad(w, w.foam ? .04 : .21, w.foam ? .01 : .07);
+      g.beginPath(); g.arc(w.x, w.y, w.r*1.55, 0, Math.PI*2); g.fill();
     });
     /* 泡沫 */
     st.wet.filter(w => w.foam).forEach(w => {
-      g.fillStyle = 'rgba(235,244,255,.85)';
+      g.fillStyle = 'rgba(255,255,255,.62)';
       g.beginPath(); g.arc(w.x,w.y,w.r*.5,0,Math.PI*2); g.fill();
     });
     /* 破洞：露出皮肤 */
@@ -526,40 +550,36 @@ function yuyuStart2D(){
       g.closePath(); g.fill();
     });
     g.restore();
-    /* 袜口 + 圆顶：肉色底 + 半透明丝袜 */
-    g.fillStyle = skinGrad(G);
-    g.beginPath(); g.ellipse(G.cx, G.hipY, G.L*.23, G.L*.055, 0, 0, Math.PI*2); g.fill();
-    g.globalAlpha = ALPHA[st.color]; g.fillStyle = COLORS[st.color];
-    g.beginPath(); g.ellipse(G.cx, G.hipY, G.L*.23, G.L*.055, 0, 0, Math.PI*2); g.fill();
-    g.globalAlpha = 1;
-    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 4;
-    g.beginPath(); g.moveTo(G.cx - G.L*.23, G.hipY + 12);
-    g.lineTo(G.cx + G.L*.23, G.hipY + 12); g.stroke();
-    /* 脚：肉色底 + 半透明丝袜 */
-    g.fillStyle = skinGrad(G);
-    g.beginPath(); g.ellipse(G.fx + 16, G.fy + G.L*.04, G.L*.15, G.L*.06, .15, 0, Math.PI*2); g.fill();
-    g.globalAlpha = ALPHA[st.color]; g.fillStyle = COLORS[st.color];
-    g.beginPath(); g.ellipse(G.fx + 16, G.fy + G.L*.04, G.L*.15, G.L*.06, .15, 0, Math.PI*2); g.fill();
-    g.globalAlpha = 1;
     /* 水滴 */
     st.drops.forEach(d => {
-      g.fillStyle = 'rgba(191,216,255,.9)';
-      g.beginPath(); g.arc(d.x,d.y,2.2,0,Math.PI*2); g.fill();
+      g.fillStyle = light ? 'rgba(79,116,216,.35)' : 'rgba(191,216,255,.65)';
+      g.beginPath(); g.arc(d.x,d.y,2,0,Math.PI*2); g.fill();
     });
   }
   function tick(){
     requestAnimationFrame(tick);
     st.drops.forEach(d => { d.y += d.v; d.v += .18; d.life--; });
     st.drops = st.drops.filter(d => d.life > 0 && d.y < innerHeight);
+    st.wet.forEach(w => { if (!w.foam) w.y += .1; });
     draw();
+  }
+  if (location.search.includes('demo')){
+    const G = legGeom();
+    for (let i = 0; i < 9; i++) act(G.cx + (Math.random()-.5)*G.L*.18, G.hipY + G.L*(.35 + Math.random()*.95));
   }
   tick();
   addEventListener('resize', () => { c.width = innerWidth; c.height = innerHeight; });
 
   function act(x,y){
-    if (st.tool === 'water'){ st.wet.push({x,y,r:28+Math.random()*18}); for(let i=0;i<6;i++) st.drops.push({x,y,v:Math.random()*2,life:50}); }
-    else if (st.tool === 'dryer' || st.tool === 'oil'){ st.wet = st.wet.filter(w => Math.hypot(w.x-x,w.y-y) > 45); }
-    else if (st.tool === 'foam'){ st.wet.push({x,y,r:22,foam:true}); }
+    if (st.tool === 'water'){
+      /* 相邻湿斑合并连片，避免串珠状黑点 */
+      const near = st.wet.find(w => !w.foam && Math.hypot(w.x-x, w.y-y) < 34);
+      if (near) near.r = Math.min(near.r + 2.5, 72);
+      else st.wet.push({x,y,r:34+Math.random()*10});
+      for(let i=0;i<4;i++) st.drops.push({x,y,v:Math.random()*2,life:50});
+    }
+    else if (st.tool === 'dryer' || st.tool === 'oil'){ st.wet = st.wet.filter(w => Math.hypot(w.x-x,w.y-y) > 55); }
+    else if (st.tool === 'foam'){ st.wet.push({x,y,r:20,foam:true}); }
     else if (st.tool === 'hand' || st.tool === 'tear'){ st.tears.push({x,y,r:st.tool==='tear'?34:18}); }
   }
   let down = false;
@@ -581,6 +601,8 @@ function yuyuStart2D(){
     if (t.closest('#btnTheme')){
       const light = document.documentElement.getAttribute('data-theme') === 'light';
       document.documentElement.setAttribute('data-theme', light ? 'dark' : 'light');
+      if (light) document.documentElement.style.setProperty('--bg', SCENES[st.scene] || '#05060b');
+      else document.documentElement.style.removeProperty('--bg');
       localStorage.setItem('yuyu-theme', light ? 'dark' : 'light');
       document.getElementById('btnTheme').textContent = light ? '☀️' : '🌙';
       return;
